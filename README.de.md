@@ -49,39 +49,6 @@ Ausweichadresse verwenden. Weder `github.com/…/raw/…` (302) noch
 `raw.githubusercontent.com/…` (`text/plain` plus `nosniff`) funktioniert
 irgendwo.
 
-### Wenn Google Kalender das Abo ablehnt
-
-Google antwortet auf einen fehlgeschlagenen Versuch mit `HTTP 200 OK`, dem leeren
-Rumpf `[["addcalendarfromurlaction.acfur"]]` und der Meldung „Hoppla, dieser
-Kalender konnte nicht hinzugefügt werden" — einen Grund nennt es nie. Gegen den
-Live-Feed geprüft am 04.09.2026 erklärt nichts auf dieser Seite den Fehler:
-
-- Jede URL antwortet mit `200` und `text/calendar`, ohne Redirect, auch gegenüber
-  dem User-Agent `Google-Calendar-Importer` und über IPv4 wie IPv6.
-- Der Feed ist gültiges RFC 5545: durchgehend CRLF, Zeilen innerhalb von 75
-  Oktetts, Faltung auf Zeichengrenzen, eindeutige UIDs, jedes `VEVENT` mit
-  `DTSTART`, kein BOM, kein unescaptes `,` oder `;` in einem TEXT-Wert.
-
-Die Ursache liegt also im Konto oder im Browser, nicht im Feed. In dieser
-Reihenfolge eingrenzen:
-
-1. Dieselbe URL in einem **anderen Google-Konto** eintragen, oder in einem
-   frischen Browser-Profil ohne Erweiterungen. Ein Adblocker, der den
-   `batchexecute`-Aufruf blockiert, erzeugt genau diesen Fehler.
-2. Prüfen, ob das Konto Googles Obergrenze für abonnierte Kalender erreicht hat
-   und ob ein früherer Versuch die URL nicht schon in der Liste hinterlassen hat
-   — eine im selben Konto bereits bekannte URL lehnt Google ab.
-3. Bei mehreren gleichzeitig angemeldeten Konten darauf achten, dass das
-   `/u/<n>/` in der URL zum gemeinten Konto gehört.
-
-Wenn das nichts bringt:
-
-- **Apple Kalender, Outlook und Thunderbird** abonnieren den Feed problemlos.
-- Für Google Kalender: [GAS-ICS-Sync](https://github.com/derekantrican/GAS-ICS-Sync)
-  — ein Apps Script im eigenen Konto, das den Feed selbst abholt und die Termine
-  über die Kalender-API einträgt. Umgeht die defekte Abo-Funktion vollständig und
-  synchronisiert häufiger als Googles 24-Stunden-Takt.
-
 Jeder Eintrag enthält das Ergebnis, sobald gespielt wurde, die vollständige
 Adresse der Schwimmhalle und die Schiedsrichter. Am Spieltag führt der Eintrag
 zum Live-Ticker, an allen anderen Tagen zum DSV-Portal. Nie zur Spielseite

@@ -52,36 +52,6 @@ one is served only to requests carrying a `dsvdaten.dsv.de` referer, which no
 calendar client sends, so the link would always land on the portal front page.
 The match URL stays in the description for anyone who wants to paste it.
 
-### If Google Calendar refuses the subscription
-
-Google answers a failed attempt with `HTTP 200 OK`, the empty payload
-`[["addcalendarfromurlaction.acfur"]]` and the generic message "Oops, this
-calendar could not be added" — it never says why. Checked against the live feed
-on 2026-09-04, nothing on this side explains it:
-
-- every URL answers `200` with `text/calendar` and no redirect, including to the
-  `Google-Calendar-Importer` user agent, over both IPv4 and IPv6,
-- the feed is valid RFC 5545: CRLF throughout, lines within 75 octets, folds on
-  character boundaries, unique UIDs, every `VEVENT` with a `DTSTART`, no BOM and
-  no unescaped `,` or `;` in any TEXT value.
-
-So the fault is in the account or the browser, not the feed. Isolate it in this
-order:
-
-1. Add the same URL from a **different Google account**, or from a clean browser
-   profile with extensions disabled. An ad blocker breaking the `batchexecute`
-   RPC produces exactly this failure.
-2. Check that the account is not at Google's cap on subscribed calendars, and
-   that a previous attempt did not already leave the URL in the list — Google
-   refuses a URL it has seen before in the same account.
-3. If you are signed into several accounts, make sure the `/u/<n>/` in the URL
-   matches the account you mean to add the calendar to.
-
-Failing that, Apple Calendar, Outlook and Thunderbird subscribe to the feed
-without trouble, and
-[GAS-ICS-Sync](https://github.com/derekantrican/GAS-ICS-Sync) writes the events
-into a Google calendar via the API, bypassing the endpoint entirely.
-
 ## What it does
 
 The DSV publishes fixtures as paginated ASP.NET pages with no API. This project:
