@@ -122,7 +122,7 @@ DESCRIPTION:Wettbewerb: U16 Ruhrgebietsliga mixed\nErgebnis: geplant\nDetai
  ls: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=362&
  Group=&LeagueKind=L&GameID=1\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-P
  ortal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
-URL:https://lizenz.dsv.de/Live.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2026_362__2@sgw-essen.local
