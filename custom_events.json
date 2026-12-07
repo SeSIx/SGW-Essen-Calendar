@@ -78,5 +78,15 @@
     "end_time": "20:00",
     "location": "Freibad Dellwig \"Hesse\", Scheppmannskamp 6, 45357 Essen",
     "description": null
+  },
+  {
+    "id": "82e5b288-446f-4ea3-af34-29acbd671ace",
+    "title": "NRW Pokal Iserlohn",
+    "start_date": "2027-01-29",
+    "start_time": "20:30",
+    "end_date": null,
+    "end_time": null,
+    "location": "Seilerseebad Iserlohn",
+    "description": null
   }
 ]
