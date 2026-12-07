@@ -141,7 +141,7 @@ DESCRIPTION:Wettbewerb: U12 Ruhrgebietsliga - Gruppe A mixed\nErgebnis: gep
  https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=261&Grou
  p=A&LeagueKind=E&GameID=2\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-Port
  al: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
-URL:https://lizenz.dsv.de/Live.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2026_261_A_3@sgw-essen.local
