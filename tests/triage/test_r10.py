@@ -52,7 +52,7 @@ def test_withdrawn_dsv_fixture_is_not_kept_as_duplicate(tmp_path, monkeypatch):
 
     # Earlier run: the DSV listed the fixture under both ids.
     listing = {"games": [_game(52), _game(68)]}
-    monkeypatch.setattr(scraper, "parse_games", lambda html, key: [dict(g) for g in listing["games"]])
+    monkeypatch.setattr(scraper, "parse_games", lambda _html, _key: [dict(g) for g in listing["games"]])
     main.cmd_scrape(["2026"], fetch_details=False, write_ics_files=True)
 
     # Current DSV state (inputs/dsv/club_2026.html): only GameID=52 on 23.01.27.

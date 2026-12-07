@@ -182,7 +182,7 @@ def _drop_vanished_games(termine_conn: sqlite3.Connection, merged_ids: set[str],
     """
     stale = [
         r["id"] for r in (
-            dict(zip(("id", "home_team", "away_team", "competition"), t))
+            dict(zip(("id", "home_team", "away_team", "competition"), t, strict=True))
             for t in termine_conn.execute(
                 "SELECT id, home_team, away_team, competition FROM games")
         )
