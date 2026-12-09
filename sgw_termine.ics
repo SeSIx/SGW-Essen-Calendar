@@ -1317,16 +1317,6 @@ DESCRIPTION:Trainingsspiel Fokus 2. Mannschaft\, Training erste Mannschaft
  findet normal statt
 END:VEVENT
 BEGIN:VEVENT
-UID:custom-3d7c270a-c295-4faf-9845-5e171e968b2c@sgw-essen.local
-DTSTAMP:20261207T220137Z
-SUMMARY:Weihnachtsmarkt (Herren)
-STATUS:CONFIRMED
-TRANSP:OPAQUE
-DTSTART:20261211T180000Z
-DTEND:20261211T220000Z
-LOCATION:Weihnachtsmarkt Essen
-END:VEVENT
-BEGIN:VEVENT
 UID:custom-6fad1f7b-5609-4449-be83-a574a6c213f2@sgw-essen.local
 DTSTAMP:20261207T220137Z
 SUMMARY:Weihnachtsmarkt Freibad Hesse
