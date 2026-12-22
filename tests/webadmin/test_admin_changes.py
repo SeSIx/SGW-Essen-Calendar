@@ -153,8 +153,19 @@ def test_commit_without_change_does_not_write(fake_dir):
 
 def test_shown_author_is_the_app_display_name():
     mapping = {"julius": ("Julius Gerecke", "j@x.de")}
-    names = {"julius": "Julius"}.get
-    assert changes.shown_author("MaxK (SGW-Admin)", mapping, names) == "MaxK"
-    assert changes.shown_author("Julius Gerecke", mapping, names) == "Julius"
-    assert changes.shown_author("Fremder", mapping, names) == "Fremder"
-    assert changes.shown_author("Julius Gerecke", mapping, {}.get) == "Julius Gerecke"
+    names = {"julius": "Julius", "trainer": "MaxK"}.get
+    assert changes.shown_author(changes.author_for("trainer", "MaxK"), mapping, names) == "MaxK"
+    assert changes.shown_author(changes.author_for("julius", "Julius", mapping), mapping, names) == "Julius"
+    assert changes.shown_author(Author("Julius Gerecke", "j@x.de"), mapping, {}.get) == "Julius Gerecke"
+
+
+@pytest.mark.parametrize("name", ["Fremder", "Julius Gerecke", "Fremder (SGW-Admin)"])
+def test_shown_author_keeps_foreign_names(name):
+    mapping = {"julius": ("Julius Gerecke", "j@x.de")}
+    assert changes.shown_author(Author(name, "fremd@x.de"), mapping, {"julius": "Julius"}.get) == name
+
+
+def test_shown_author_tells_two_mapped_logins_with_one_name_apart():
+    mapping = {"eins": ("Max", "eins@x.de"), "zwei": ("Max", "zwei@x.de")}
+    names = {"eins": "Max E.", "zwei": "Max Z."}.get
+    assert changes.shown_author(Author("Max", "zwei@x.de"), mapping, names) == "Max Z."

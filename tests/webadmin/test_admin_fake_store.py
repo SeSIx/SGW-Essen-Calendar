@@ -17,7 +17,7 @@ def test_load_and_save_round_trip(fake_dir):
     assert [e["id"] for e in store.load().result.valid] == [EVENT_TIMED["id"]]
     assert store.saves == 1
     assert store.last_commit() == ("Trainer", "admin+trainer@sgw-essen.local", "msg")
-    assert store.last_author() == "Trainer"
+    assert store.last_author() == AUTHOR
 
 
 def test_stale_sha_is_a_conflict(fake_dir):

@@ -125,13 +125,12 @@ def author_for(login: str, display_name: str,
 AUTHOR_SUFFIX = " (SGW-Admin)"
 
 
-def shown_author(raw: str, mapping: Mapping[str, tuple[str, str]],
+def shown_author(author: Author, mapping: Mapping[str, tuple[str, str]],
                  display_name_of: Callable[[str], str | None]) -> str:
-    """The app display name for a stored commit author name; foreign authors stay as they are.
-
-    The store only reports the name, so a mapped identity is recognised by its mapped name.
-    """
-    for login, (name, _email) in mapping.items():
-        if raw == name:
-            return display_name_of(login) or raw
-    return raw.removesuffix(AUTHOR_SUFFIX)
+    """The app display name for a stored commit author; foreign authors stay as they are."""
+    for login, identity in mapping.items():
+        if author == Author(*identity):
+            return display_name_of(login) or author.name
+    login = author.email.removeprefix("admin+").removesuffix("@sgw-essen.local")
+    name = author.name.removesuffix(AUTHOR_SUFFIX)
+    return name if author == author_for(login, name) else author.name
