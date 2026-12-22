@@ -66,7 +66,7 @@ def test_expiry_message_has_date_days_and_all_renew_steps():
     assert "in 14 Tagen" in text
     assert "github.com/settings/personal-access-tokens" in text
     assert "nano /root/sgw-admin/admin/.env" in text
-    assert "cd /root/sgw-admin && docker compose -f admin/compose.yml up -d" in text
+    assert "docker compose -f /root/sgw-admin/admin/compose.yml up -d" in text
     assert "docker exec sgw-admin sgw-admin token-status" in text
 
 
@@ -105,6 +105,29 @@ def test_load_config_overrides(tmp_path):
     cfg = tw.load_config(conf)
     assert cfg.state_file == tmp_path / "s.json"
     assert cfg.evolution_instance == "Test Bot"
+
+
+def test_the_other_clubs_watcher_names_its_app_and_its_steps(tmp_path):
+    env = tmp_path / ".env.wsgo"
+    env.write_text(f"GITHUB_TOKEN={TOKEN}\n", encoding="utf-8")
+    compose = tmp_path / "evolution.yml"
+    compose.write_text(f"      - AUTHENTICATION_API_KEY={API_KEY}\n", encoding="utf-8")
+    conf = tmp_path / "wsgo.conf"
+    conf.write_text(f"RECIPIENT={NUMBER}\nAPP_NAME=WSGO-Admin\nGITHUB_ENV_FILE={env}\n"
+                    "COMPOSE_FILE=/root/sgw-admin/admin/compose.wsgo.yml\n"
+                    f"EVOLUTION_COMPOSE={compose}\nSTATE_FILE={tmp_path}/state.json\n", encoding="utf-8")
+    cfg = tw.load_config(conf)
+    http = FakeHttp(github=[github_expiring(), tw.HttpResponse(401, {}, b"{}")])
+    for now, mode in ((NOW, "send"), (NOW, "send"), (NOW, "test-message")):
+        assert tw.run(cfg, http=http, now=now, sleep=lambda _: None, log=lambda _: None, mode=mode) == 0
+    expiring, invalid, probe = http.sent_texts()
+    for text in (expiring, invalid):
+        assert "WSGO-Admin: Der GitHub-Zugang" in text and "„WSGO-Admin“ → Regenerate" in text
+        assert f"nano {env} →" in text
+        assert "docker compose -f /root/sgw-admin/admin/compose.wsgo.yml up -d" in text
+        assert "docker exec wsgo-admin sgw-admin token-status" in text
+        assert " SGW-Admin" not in text
+    assert probe.startswith("✅ WSGO-Admin: Test")
 
 
 @pytest.mark.parametrize("content", ["", "RECIPIENT=\n", "RECIPIENT=+49 170 1234\n", "RECIPIENT=abc\n"])

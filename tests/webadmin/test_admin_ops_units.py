@@ -58,8 +58,24 @@ def test_backup_service_keeps_docker_socket_and_backup_dir_writable():
     assert "ReadWritePaths" not in service
 
 
-@pytest.mark.parametrize("name", ["sgw-token-watch.service", "sgw-token-watch.timer",
-                                  "sgw-admin-backup.service", "sgw-admin-backup.timer"])
+@pytest.mark.parametrize(("name", "own"), [
+    ("token-watch.service", {("Service", "ExecStart"): "/usr/bin/python3 -I /root/sgw-admin/admin/ops/token_watch.py"
+                                                       " --config /etc/wsgo-token-watch.conf",
+                             ("Service", "StateDirectory"): "wsgo-token-watch"}),
+    ("admin-backup.service", {("Service", "Environment"): "CONTAINER=wsgo-admin"}),
+    ("token-watch.timer", {}),
+    ("admin-backup.timer", {}),
+])
+def test_oberhausens_units_are_essens_with_its_own_names(name, own):
+    def values(parsed):
+        return {(section, key): value for section in parsed.sections() for key, value in parsed[section].items()}
+    essen, wsgo = values(unit(f"sgw-{name}")), values(unit(f"wsgo-{name}"))
+    description = ("Unit", "Description")
+    assert wsgo == essen | own | {description: essen[description].replace("SGW-Admin", "WSGO-Admin")}
+
+
+@pytest.mark.parametrize("name", [f"{club}-{unit}" for club in ("sgw", "wsgo") for unit in (
+    "token-watch.service", "token-watch.timer", "admin-backup.service", "admin-backup.timer")])
 def test_units_contain_no_phone_numbers_or_keys(name):
     text = (OPS / name).read_text(encoding="utf-8")
     assert not re.search(r"\d{10,}", text)

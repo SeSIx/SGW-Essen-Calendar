@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Warn Julius over WhatsApp before the SGW-Admin GitHub token expires.
+"""Warn Julius over WhatsApp before an admin app's GitHub token expires.
 
-Runs daily on the host from sgw-token-watch.timer, not in the app container,
+Runs daily on the host, once per club (sgw-token-watch.timer and
+wsgo-token-watch.timer, each with its own config), not in the app container,
 so the internet-facing app never holds the Evolution key. Standard library
 only: the host's python3 runs it without a virtualenv. Secrets are read from
 the files that already hold them and are never copied or logged.
@@ -40,14 +41,6 @@ SEND_BACKOFF_SECONDS = (2, 4)
 TIMEOUT_SECONDS = 10
 CONFIG_PATH = Path("/etc/sgw-token-watch.conf")
 
-RENEW_STEPS = (
-    "So erneuerst du ihn (ca. 2 Min.):\n"
-    "1. github.com/settings/personal-access-tokens → „SGW-Admin“ → Regenerate (366 Tage)\n"
-    "2. Auf dem Server: nano /root/sgw-admin/admin/.env → GITHUB_TOKEN ersetzen\n"
-    "3. cd /root/sgw-admin && docker compose -f admin/compose.yml up -d\n"
-    "4. Prüfen: docker exec sgw-admin sgw-admin token-status"
-)
-
 _RECIPIENT = re.compile(r"\d{8,15}")
 _COMPOSE_KEY = re.compile(
     r"""^\s*-?\s*["']?AUTHENTICATION_API_KEY["']?\s*[=:]\s*["']?([^\s"'#]+)""")
@@ -59,13 +52,39 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True)
+class App:
+    """Which app a message is about; its token has the same name on GitHub."""
+
+    name: str = "SGW-Admin"
+    env_file: Path = Path("/root/sgw-admin/admin/.env")
+    compose_file: Path = Path("/root/sgw-admin/admin/compose.yml")
+
+    @property
+    def renew_steps(self) -> str:
+        return ("So erneuerst du ihn (ca. 2 Min.):\n"
+                f"1. github.com/settings/personal-access-tokens → „{self.name}“ → Regenerate (366 Tage)\n"
+                f"2. Auf dem Server: nano {self.env_file} → GITHUB_TOKEN ersetzen\n"
+                f"3. docker compose -f {self.compose_file} up -d\n"
+                f"4. Prüfen: docker exec {self.name.lower()} sgw-admin token-status")
+
+
+ESSEN = App()
+
+
+@dataclass(frozen=True)
 class Config:
     recipient: str
-    github_env_file: Path = Path("/root/sgw-admin/admin/.env")
+    app_name: str = ESSEN.name
+    github_env_file: Path = ESSEN.env_file
+    compose_file: Path = ESSEN.compose_file
     evolution_compose: Path = Path("/root/evolution/docker-compose.yml")
     evolution_url: str = "http://127.0.0.1:8080"
     evolution_instance: str = "SGW Bot"
     state_file: Path = Path("/var/lib/sgw-token-watch/state.json")
+
+    @property
+    def app(self) -> App:
+        return App(self.app_name, self.github_env_file, self.compose_file)
 
 
 def _read_text(path: Path) -> str:
@@ -105,7 +124,9 @@ def load_config(path: Path) -> Config:
         raise ConfigError(f"RECIPIENT in {path} fehlt oder ist keine Nummer im Format 49…")
     overrides = {}
     for key, field, convert in (
+        ("APP_NAME", "app_name", str),
         ("GITHUB_ENV_FILE", "github_env_file", Path),
+        ("COMPOSE_FILE", "compose_file", Path),
         ("EVOLUTION_COMPOSE", "evolution_compose", Path),
         ("EVOLUTION_URL", "evolution_url", str),
         ("EVOLUTION_INSTANCE", "evolution_instance", str),
@@ -178,28 +199,28 @@ def _days_phrase(days: int) -> str:
     return f"in {days} Tagen"
 
 
-def expiry_message(expiry: datetime, days: int) -> str:
+def expiry_message(expiry: datetime, days: int, app: App = ESSEN) -> str:
     local = expiry.astimezone(BERLIN)
     when = f"{local:%d.%m.%Y} um {local:%H:%M} Uhr"
     if days < 0:
         count = -days
         ago = "1 Tag" if count == 1 else f"{count} Tagen"
-        return (f"⚠️ SGW-Admin: Der GitHub-Zugang ist am {when} abgelaufen "
-                f"(vor {ago}).\n\n{RENEW_STEPS}")
+        return (f"⚠️ {app.name}: Der GitHub-Zugang ist am {when} abgelaufen "
+                f"(vor {ago}).\n\n{app.renew_steps}")
     if days == 0 and (local.hour, local.minute) == (0, 0):
-        return (f"⚠️ SGW-Admin: Der GitHub-Zugang läuft heute Nacht um 00:00 Uhr ab "
-                f"(am {local:%d.%m.%Y}).\n\n{RENEW_STEPS}")
-    return (f"⚠️ SGW-Admin: Der GitHub-Zugang läuft am {when} ab "
-            f"({_days_phrase(days)}).\n\n{RENEW_STEPS}")
+        return (f"⚠️ {app.name}: Der GitHub-Zugang läuft heute Nacht um 00:00 Uhr ab "
+                f"(am {local:%d.%m.%Y}).\n\n{app.renew_steps}")
+    return (f"⚠️ {app.name}: Der GitHub-Zugang läuft am {when} ab "
+            f"({_days_phrase(days)}).\n\n{app.renew_steps}")
 
 
-def invalid_message() -> str:
-    return ("⛔ SGW-Admin: Der GitHub-Zugang ist ungültig oder abgelaufen. Speichern in der "
-            f"App ist gesperrt, bis ein neuer Token eingetragen ist.\n\n{RENEW_STEPS}")
+def invalid_message(app: App = ESSEN) -> str:
+    return (f"⛔ {app.name}: Der GitHub-Zugang ist ungültig oder abgelaufen. Speichern in der "
+            f"App ist gesperrt, bis ein neuer Token eingetragen ist.\n\n{app.renew_steps}")
 
 
-def probe_message() -> str:
-    return ("✅ SGW-Admin: Test des Token-Wächters. Die Warnungen vor dem Ablauf des "
+def probe_message(app: App = ESSEN) -> str:
+    return (f"✅ {app.name}: Test des Token-Wächters. Die Warnungen vor dem Ablauf des "
             "GitHub-Zugangs kommen genauso hier an.")
 
 
@@ -377,7 +398,7 @@ def run(cfg: Config, *, http: Http, now: datetime, sleep: Callable[[float], None
                              number=cfg.recipient, text=text)
 
     if mode == "test-message":
-        if deliver(probe_message()):
+        if deliver(probe_message(cfg.app)):
             log(f"Testnachricht an {mask_number(cfg.recipient)} gesendet")
             return EXIT_OK
         log("Testnachricht konnte nicht gesendet werden")
@@ -409,7 +430,7 @@ def run(cfg: Config, *, http: Http, now: datetime, sleep: Callable[[float], None
         if key in sent:
             log("Token ungültig – heute bereits gemeldet")
             return EXIT_OK
-        text = invalid_message()
+        text = invalid_message(cfg.app)
         new_sent = [k for k in sent if not k.startswith("invalid:")] + [key]
     else:
         local = status.expiry.astimezone(BERLIN)
@@ -426,7 +447,7 @@ def run(cfg: Config, *, http: Http, now: datetime, sleep: Callable[[float], None
             log("Keine Warnung fällig")
             return EXIT_OK
         key = f"{prefix}{stage}"
-        text = expiry_message(status.expiry, days)
+        text = expiry_message(status.expiry, days, cfg.app)
         # Catching up on stage N also settles every larger stage for this expiry date;
         # keys of earlier expiry dates are dropped, so a renewed token starts afresh.
         new_sent = sorted({k for k in sent if k.startswith(prefix)}
@@ -452,7 +473,7 @@ def run(cfg: Config, *, http: Http, now: datetime, sleep: Callable[[float], None
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Warnt per WhatsApp, bevor der GitHub-Token der SGW-Admin-App abläuft.")
+        description="Warnt per WhatsApp, bevor der GitHub-Token einer Termin-App abläuft.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--status", action="store_true",
                        help="nur Ablaufdatum und Warnstufen anzeigen")

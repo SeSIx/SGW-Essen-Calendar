@@ -1,6 +1,7 @@
 # SGW-Admin
 
-Web-App, mit der die drei Admins die Vereinstermine in `custom_events.json` pflegen.
+Web-App, mit der die Admins eines Vereins die Vereinstermine in `custom_events.json` pflegen.
+Sie läuft zweimal: `sgw-admin` für SGW Essen, `wsgo-admin` für WSG Oberhausen (siehe unten).
 Design: `docs/superpowers/specs/2026-10-09-sgw-admin-design.md` (nur lokal).
 
 Alles Vereinseigene steht in `club.toml` (Abschnitt `[app]`: Adresse, Repo, Titel, Farben, Bäder,
@@ -47,15 +48,58 @@ Jeder Befehl gibt einen Link aus, der einmal und 48 Stunden lang funktioniert. S
 | Jemanden überall abmelden | `docker exec sgw-admin sgw-admin logout-all trainer` |
 | Konten anzeigen | `docker exec sgw-admin sgw-admin users` |
 | Ablauf des Tokens | `docker exec sgw-admin sgw-admin token-status` |
-| App aktualisieren | `git -C /root/sgw-admin pull && docker compose -f /root/sgw-admin/admin/compose.yml up -d --build` |
+| Beide Apps aktualisieren | `bash /root/sgw-admin/admin/ops/update.sh` |
 | Logs | `docker logs --tail 100 sgw-admin` |
 
 ## GitHub-Token erneuern (ca. 2 Minuten)
 
 1. github.com → Settings → Developer settings → Fine-grained tokens → `SGW-Admin` → **Regenerate token** (366 Tage).
 2. `nano /root/sgw-admin/admin/.env` → Zeile `GITHUB_TOKEN=` ersetzen.
-3. `cd /root/sgw-admin && docker compose -f admin/compose.yml up -d`
+3. `docker compose -f /root/sgw-admin/admin/compose.yml up -d`
 4. `docker exec sgw-admin sgw-admin token-status`
+
+## WSG Oberhausen (`wsgo-admin`)
+
+Gleiches Image, sonst alles getrennt: Konten, `SECRET_KEY`, GitHub-Token, Datenbank, Backup.
+
+| | SGW Essen | WSG Oberhausen |
+|---|---|---|
+| Container | `sgw-admin` | `wsgo-admin` |
+| Compose-Datei | `admin/compose.yml` | `admin/compose.wsgo.yml` |
+| Geheimnisse | `admin/.env` | `admin/.env.wsgo` |
+| Vereinsdaten (`club.toml`, `branding/`) | im Image | `/root/wsgo-admin` (Checkout von `WSG-Oberhausen-Calendar`) |
+| GitHub-Token | `SGW-Admin`, nur `SGW-Essen-Calendar` | `WSGO-Admin`, nur `WSG-Oberhausen-Calendar` |
+| Backups | `/root/backups/sgw-admin` | `/root/backups/wsgo-admin` |
+| Token-Wächter | `/etc/sgw-token-watch.conf` | `/etc/wsgo-token-watch.conf` |
+
+Die Befehle in dieser Datei gelten für Oberhausen genauso, mit den Namen aus der rechten Spalte.
+In `docker exec` ändert sich nur der erste Name: `docker exec wsgo-admin sgw-admin users`.
+
+Einrichten (einmalig, als root; Token anlegen wie oben in Schritt 1, mit Name und Repo aus der Tabelle):
+
+```bash
+git clone https://github.com/SeSIx/WSG-Oberhausen-Calendar.git /root/wsgo-admin
+cd /root/sgw-admin
+( umask 077; python3 -c 'import secrets; print("SECRET_KEY=" + secrets.token_urlsafe(48))' > admin/.env.wsgo )
+nano admin/.env.wsgo       # Zeile ergänzen: GITHUB_TOKEN=github_pat_...
+bash admin/ops/update.sh
+docker exec wsgo-admin sgw-admin token-status
+```
+
+`update.sh` holt den getesteten Stand (Branch `stable`) und Oberhausens `club.toml`, baut das Image
+einmal und startet beide Container nacheinander neu. Wird Essen nicht „healthy“, bleibt Oberhausen
+unverändert; den Rückweg zum vorigen Image (`sgw-admin:previous`) zeigt das Skript an.
+
+Backup und Token-Wächter: `wsgo-token-watch.{service,timer}` und `wsgo-admin-backup.{service,timer}`
+wie unten installieren. Inhalt von `/etc/wsgo-token-watch.conf` (Rechte 600):
+
+```
+RECIPIENT=49…
+APP_NAME=WSGO-Admin
+GITHUB_ENV_FILE=/root/sgw-admin/admin/.env.wsgo
+COMPOSE_FILE=/root/sgw-admin/admin/compose.wsgo.yml
+STATE_FILE=/var/lib/wsgo-token-watch/state.json
+```
 
 ## Commit-Autoren (`SGW_ADMIN_GIT_AUTHORS`)
 
@@ -103,7 +147,7 @@ steht nur in `/etc/sgw-token-watch.conf` (Rechte 600):
 ```
 # internationale Nummer ohne +
 RECIPIENT=49…
-# optional: GITHUB_ENV_FILE, EVOLUTION_COMPOSE, EVOLUTION_URL, EVOLUTION_INSTANCE, STATE_FILE
+# optional: APP_NAME, GITHUB_ENV_FILE, COMPOSE_FILE, EVOLUTION_COMPOSE, EVOLUTION_URL, EVOLUTION_INSTANCE, STATE_FILE
 ```
 
 Installieren (einmalig, als root):

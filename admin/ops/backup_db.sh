@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Daily backup of the SGW-Admin SQLite (accounts and sessions only; club dates
-# live in GitHub). Run by sgw-admin-backup.timer.
+# Daily backup of one club's app SQLite (accounts and sessions only; club dates
+# live in GitHub). Run by sgw-admin-backup.timer and wsgo-admin-backup.timer.
 #
 # The snapshot is taken inside the container with SQLite's online backup API:
 # gunicorn writes in WAL mode, and copying the volume file directly could catch
@@ -11,13 +11,13 @@
 set -euo pipefail
 
 CONTAINER="${CONTAINER:-sgw-admin}"
-DEST="${BACKUP_DEST:-/root/backups/sgw-admin}"
+DEST="${BACKUP_DEST:-/root/backups/$CONTAINER}"
 KEEP="${BACKUP_KEEP-14}"
 if ! [[ "$KEEP" =~ ^[1-9][0-9]*$ ]]; then
     echo "backup: BACKUP_KEEP must be a positive integer, got '$KEEP'" >&2
     exit 2
 fi
-OUT="$DEST/sgw-admin-$(date -u +%Y%m%dT%H%M%SZ).db"
+OUT="$DEST/$CONTAINER-$(date -u +%Y%m%dT%H%M%SZ).db"
 
 # Argument "rm" only removes the temp snapshot and its -wal/-shm sidecars;
 # otherwise take the snapshot and print its path.
@@ -87,8 +87,8 @@ mv "$OUT.part" "$OUT"
 # Retention: only files with the generated name, never the new one; the new one
 # counts towards KEEP.
 old=()
-for f in "$DEST"/sgw-admin-*.db; do
-    [[ "${f##*/}" =~ ^sgw-admin-[0-9]{8}T[0-9]{6}Z\.db$ ]] && [ "$f" != "$OUT" ] && old+=("$f")
+for f in "$DEST/$CONTAINER"-*.db; do
+    [[ "${f##*/}" =~ ^"$CONTAINER"-[0-9]{8}T[0-9]{6}Z\.db$ ]] && [ "$f" != "$OUT" ] && old+=("$f")
 done
 if [ "${#old[@]}" -ge "$KEEP" ]; then
     printf '%s\n' "${old[@]}" | sort | head -n -"$((KEEP - 1))" | xargs -r rm -f --

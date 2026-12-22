@@ -25,6 +25,32 @@ def test_compose_hardening_and_names():
     assert "docker.sock" not in c
 
 
+def test_oberhausens_compose_differs_only_in_its_own_values():
+    essen = read("admin/compose.yml").split("services:\n", 1)[1]
+    wsgo = read("admin/compose.wsgo.yml")
+    assert "\nname: wsgo-admin\n" in wsgo
+    wsgo = wsgo.split("services:\n", 1)[1]
+    for essen_part, wsgo_part in (
+        ("    build:\n      context: ..\n      dockerfile: admin/Dockerfile\n", ""),
+        ("    image: sgw-admin:latest\n", "    image: sgw-admin:latest\n    pull_policy: never\n"),
+        ("env_file: .env\n", "env_file: .env.wsgo\n"),
+    ):
+        assert essen_part in essen and wsgo_part in wsgo
+        essen = essen.replace(essen_part, wsgo_part)
+    own = [line for line in wsgo.splitlines() if line not in essen.replace("sgw-admin", "wsgo-admin").splitlines()]
+    assert own == [
+        "    image: sgw-admin:latest",
+        "      SGW_ADMIN_DB: /data/sgw-admin.db",
+        "      SGW_ADMIN_HOST: wsgo-admin.srv1136792.hstgr.cloud",
+        "      SGW_ADMIN_CLUB_DIR: /club",
+        "      - type: bind", "        source: /root/wsgo-admin/club.toml", "        target: /club/club.toml",
+        "        read_only: true", "        bind:", "          create_host_path: false",
+        "      - type: bind", "        source: /root/wsgo-admin/branding", "        target: /club/branding",
+        "        read_only: true", "        bind:", "          create_host_path: false"]
+    missing = set(essen.replace("sgw-admin", "wsgo-admin").splitlines()) - set(wsgo.splitlines())
+    assert missing == {"    image: wsgo-admin:latest", "      SGW_ADMIN_DB: /data/wsgo-admin.db"}
+
+
 def test_dockerfile_runs_as_non_root_and_ships_the_cli():
     d = read("admin/Dockerfile")
     assert "USER sgw" in d and "/usr/local/bin/sgw-admin" in d and "admin.wsgi:app" in d

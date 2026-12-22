@@ -1,0 +1,57 @@
+# WSG Oberhausen's app: the image built by compose.yml with Oberhausen's own files,
+# accounts, secrets and address. /root/wsgo-admin is a checkout of its calendar repository.
+name: wsgo-admin
+
+services:
+  wsgo-admin:
+    image: sgw-admin:latest
+    pull_policy: never
+    container_name: wsgo-admin
+    restart: unless-stopped
+    env_file: .env.wsgo
+    environment:
+      SGW_ADMIN_ENV: production
+      SGW_ADMIN_DB: /data/sgw-admin.db
+      SGW_ADMIN_HOST: wsgo-admin.srv1136792.hstgr.cloud
+      SGW_ADMIN_CLUB_DIR: /club
+    volumes:
+      - wsgo-admin-data:/data
+      - type: bind
+        source: /root/wsgo-admin/club.toml
+        target: /club/club.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /root/wsgo-admin/branding
+        target: /club/branding
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    mem_limit: 512m
+    pids_limit: 128
+    cpus: 1.0
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - root_default
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=root_default
+      - traefik.http.routers.wsgo-admin.rule=Host(`wsgo-admin.srv1136792.hstgr.cloud`)
+      - traefik.http.routers.wsgo-admin.entrypoints=websecure
+      - traefik.http.routers.wsgo-admin.tls=true
+      - traefik.http.routers.wsgo-admin.tls.certresolver=mytlschallenge
+      - traefik.http.services.wsgo-admin.loadbalancer.server.port=8000
+
+volumes:
+  wsgo-admin-data:
+
+networks:
+  root_default:
+    external: true

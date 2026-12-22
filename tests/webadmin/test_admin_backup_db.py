@@ -72,6 +72,19 @@ def test_backup_is_a_consistent_private_copy(env):
     assert not (Path(env["FAKE_DATA"]) / ".backup-tmp.db").exists(), "temp snapshot removed"
 
 
+def test_the_other_clubs_backup_has_its_own_folder_and_name(env, tmp_path):
+    env = {k: v for k, v in env.items() if k != "BACKUP_DEST"}
+    script = tmp_path / "backup_db.sh"
+    script.write_text(SCRIPT.read_text(encoding="utf-8").replace("/root/backups", str(tmp_path / "all")),
+                      encoding="utf-8")
+    result = subprocess.run(["bash", str(script)], env={**env, "CONTAINER": "wsgo-admin"},
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    [backup] = (tmp_path / "all" / "wsgo-admin").glob("wsgo-admin-*.db")
+    assert f"Backup: {backup}" in result.stdout
+    assert "exec sgw-admin" not in Path(env["FAKE_LOG"]).read_text(encoding="utf-8")
+
+
 def _stamps(dest, names):
     dest.mkdir(mode=0o700, exist_ok=True)
     for name in names:
