@@ -14,8 +14,10 @@
     <input name="title" required maxlength="120" value="{{ data.title }}">
     {{ err(field_errors, 'title') }}
   </label>
+  <div class="toggles">
   <label class="toggle">Ganztägig <input type="checkbox" name="all_day" value="1"{% if data.all_day %} checked{% endif %}></label>
   <label class="toggle">Mehrtägig <input type="checkbox" name="multi_day" value="1"{% if data.multi_day %} checked{% endif %}></label>
+  </div>
   <div class="row">
     <label>Beginn
       <input type="date" name="start_date" required value="{{ data.start_date }}">
@@ -45,7 +47,7 @@
   </datalist>
   <div class="places">
     {% for label, address in pools %}<button type="button" class="button secondary place" data-place="{{ address }}">{{ label }}</button>{% endfor %}
-    <a class="button secondary" href="{{ maps_url or maps_base }}" data-maps-base="{{ maps_base }}" target="_blank" rel="noopener noreferrer"{% if not maps_url %} hidden{% endif %}>Karte öffnen</a>
+    <a class="button map-link" href="{{ maps_url or maps_base }}" data-maps-base="{{ maps_base }}" target="_blank" rel="noopener noreferrer"{% if not maps_url %} hidden{% endif %}>Karte öffnen</a>
   </div>
   <label>Beschreibung
     <textarea name="description" maxlength="2000">{{ data.description }}</textarea>

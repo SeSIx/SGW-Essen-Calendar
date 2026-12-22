@@ -1,17 +1,18 @@
 {% extends "base.html" %}
+{% from "_match_title.html" import match_title %}
 {% block title %}Spiel · {{ club_app.title }}{% endblock %}
 {% block heading %}Spiel{% endblock %}
 {% block content %}
 <div class="card">
-  <p class="what"><span class="t">{{ game.summary }}</span></p>
+  <p class="headline">{{ match_title(game.summary) }}</p>
   <dl class="facts">
     <dt>Mannschaft</dt><dd>{{ game.team_label }}</dd>
     <dt>Wann</dt><dd>{{ when }}</dd>
     {% if game.location %}<dt>Wo</dt><dd>{{ game.location }}</dd>{% endif %}
-    {% if game.description %}<dt>Details</dt><dd>{{ game.description }}</dd>{% endif %}
+    {% if game.description %}<dt class="wide">Details</dt><dd class="wide">{{ game.description }}</dd>{% endif %}
   </dl>
-  {% if maps_url %}<p><a class="button secondary" href="{{ maps_url }}" target="_blank" rel="noopener noreferrer">Karte öffnen</a></p>{% endif %}
-  <p class="hint">🔒 Spiele kommen automatisch vom DSV und lassen sich hier nicht ändern.</p>
+  {% if maps_url %}<p><a class="button secondary map-link" href="{{ maps_url }}" target="_blank" rel="noopener noreferrer">Karte öffnen</a></p>{% endif %}
+  <p class="hint note">🔒 Spiele kommen automatisch vom DSV und lassen sich hier nicht ändern.</p>
   <p><a class="button secondary" href="{{ url_for('main.index') }}">Zurück</a></p>
 </div>
 {% endblock %}

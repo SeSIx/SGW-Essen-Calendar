@@ -1,0 +1,8 @@
+{# "Heim : Gast (Wettbewerb)": the competition goes on its own quieter line,
+   and the colon stays with the home team when the names wrap.
+   A competition with brackets of its own stays as it is. #}
+{% macro match_title(title) -%}
+{% set title = title.replace(' : ', '\u00a0: ') -%}
+{% set teams, sep, league = title.rpartition(' (') -%}
+{% if teams and league.endswith(')') and teams.count('(') == teams.count(')') %}{{ teams }} <span class="league">{{ league[:-1] }}</span>{% else %}{{ title }}{% endif %}
+{%- endmacro %}

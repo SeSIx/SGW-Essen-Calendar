@@ -134,7 +134,7 @@ def _internal(body):
 def test_an_internal_game_is_listed_once_and_shown_for_either_team(get, teams, hidden):
     body = _page(get(f"/?teams={teams}"))
     assert _internal(body) == [("herren_1 masters", hidden)]
-    assert body.count(f"{MASTERS} : {MEN}") == 1
+    assert body.count(f"{MASTERS}\u00a0: {MEN}") == 1
 
 
 def test_an_internal_game_names_both_teams(get):
@@ -178,7 +178,7 @@ def _contrast(one, two):
 @pytest.mark.parametrize("toml", [APP_ROOT / "club.toml", TOML], ids=["essen", "oberhausen"])
 def test_club_colours_are_readable(toml):
     c = club.load_app(toml).colors
-    for text, ground in (("#ffffff", c.header), ("#ffffff", c.accent), (c.accent, "#f6f7f9"),
+    for text, ground in (("#ffffff", c.header), ("#ffffff", c.accent), (c.accent, "#f6f7f9"), (c.header, "#f6f7f9"),
                          (c.highlight_text, c.highlight), (c.plus, c.highlight)):
         assert _contrast(text, ground) >= 4.5, (text, ground)
 

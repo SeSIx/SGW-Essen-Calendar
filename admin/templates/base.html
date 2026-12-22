@@ -16,12 +16,12 @@
   <header class="top">
     <a class="logo-tile" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="{{ club.short_name }}" width="46" height="46"></a>
     <div class="top-text">
-      {% if g.user %}<small>Hallo {{ g.user.display_name }} 👋</small>{% else %}<small>{{ club.name }}</small>{% endif %}
+      {% if g.user %}<small>Hallo {{ g.user.display_name }}</small>{% else %}<small>{{ club.name }}</small>{% endif %}
       <h1>{% block heading %}Termine{% endblock %}</h1>
     </div>
     {% if g.user %}
     <details class="menu">
-      <summary aria-label="Menü">☰</summary>
+      <summary aria-label="Menü"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
       <div class="menu-panel">
         <form method="post" action="{{ url_for('main.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

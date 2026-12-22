@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_match_title.html" import match_title %}
 {% block content %}
 {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 {% if problem %}
@@ -42,7 +43,7 @@
   <li{% if item.teams %} data-team="{{ item.teams | join(' ') }}"{% if not item.visible(selected) %} hidden{% endif %}{% endif %}>
     <a class="item {{ item.kind }}" href="{{ url_for('main.edit_event', event_id=item.key) if item.kind == 'event' else url_for('main.game', uid=item.key) }}">
       <div class="day"><i>{{ item.day_label }}</i><b{% if '–' in item.date_label %} class="span"{% endif %}>{{ item.date_label }}</b></div>
-      <div class="what"><div class="t">{{ item.title }}</div><div class="s">{{ item.detail }}</div></div>
+      <div class="what"><div class="t">{% if item.kind == 'game' %}{{ match_title(item.title) }}{% else %}{{ item.title }}{% endif %}</div><div class="s">{{ item.detail }}</div></div>
     </a>
   </li>
   {% endfor %}
@@ -52,5 +53,5 @@
 <p class="empty" data-empty{% if anything_shown %} hidden{% endif %}>{{ 'Keine früheren Termine.' if past else 'Keine kommenden Termine.' }}</p>
 {% if past %}<a class="more" href="{{ url_for('main.index') }}">Kommende Termine anzeigen</a>
 {% else %}<a class="more" href="{{ url_for('main.index', frueher=1) }}">Frühere Termine anzeigen</a>{% endif %}
-<a class="fab" href="{{ url_for('main.new_event') }}" aria-label="Neuer Termin">+</a>
+<a class="fab" href="{{ url_for('main.new_event') }}" aria-label="Neuer Termin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
 {% endblock %}

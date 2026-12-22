@@ -73,7 +73,7 @@ def test_full_flow(page):
     page.fill("input[name=password]", PASSWORD)
     page.fill("input[name=password2]", PASSWORD)
     page.get_by_role("button", name="Passwort speichern").click()
-    expect(page.get_by_text("Hallo Julius 👋")).to_be_visible()
+    expect(page.get_by_text("Hallo Julius", exact=True)).to_be_visible()
     shot(page, "02-agenda")
 
     page.locator("summary").click()

@@ -212,3 +212,15 @@ def test_broken_copy_does_not_link_to_the_valid_event(user_client, fake_dir, cop
     body = text(user_client.get("/"))
     assert "Kopie" in body and "bitte Julius Bescheid geben" in body
     assert body.count(f'href="/termin/{EVENT_TIMED["id"]}"') == 1
+
+
+@pytest.mark.parametrize(("title", "shown"), [
+    ("SGW II : WSG Vest (NRW Liga)", 'SGW II\u00a0: WSG Vest <span class="league">NRW Liga</span>'),
+    ("SGW (M) : WSG Vest (Liga)", 'SGW (M)\u00a0: WSG Vest <span class="league">Liga</span>'),
+    ("SGW : WSG (Liga (Gruppe A))", "SGW\u00a0: WSG (Liga (Gruppe A))"),
+    ("SGW : WSG", "SGW\u00a0: WSG"),
+    ("<b> : WSG (<i>)", '&lt;b&gt;\u00a0: WSG <span class="league">&lt;i&gt;</span>'),
+])
+def test_match_title_sets_the_league_apart(app, title, shown):
+    macro = app.jinja_env.get_template("_match_title.html").module.match_title
+    assert str(macro(title)).strip() == shown

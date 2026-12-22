@@ -3,8 +3,8 @@
 {% block heading %}Termin löschen{% endblock %}
 {% block content %}
 <div class="card">
-  <p><b>Termin wirklich löschen?</b></p>
-  <p>{{ title }}</p>
+  <p>Termin wirklich löschen?</p>
+  <p class="headline">{{ title }}</p>
   {% if save_blocked %}<p class="error" role="alert">Löschen ist gesperrt, bis {{ club_app.contact }} den GitHub-Zugang erneuert hat.</p>{% endif %}
   <form method="post" class="actions" action="{{ url_for('main.delete_event', event_id=event_id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
