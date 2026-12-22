@@ -1,4 +1,4 @@
-"""ics.py — write a RFC 5545 VCALENDAR from a per-team SGW Essen SQLite DB."""
+"""ics.py — write a RFC 5545 VCALENDAR from a per-team SQLite DB."""
 
 import sqlite3
 from datetime import UTC, date, datetime, timedelta
@@ -131,7 +131,7 @@ def event_url(row: dict, today: date) -> str:
 
 
 def _build_vevent(row: dict, dtstamp: str, today: date) -> str:
-    uid       = f"{row['id']}@sgw-essen.local"
+    uid       = f"{row['id']}@{config.CLUB.uid_domain}"
     home      = row["home_team"] or ""
     away      = row["away_team"] or ""
     comp      = row["competition"] or ""
@@ -214,7 +214,35 @@ def _build_vevent(row: dict, dtstamp: str, today: date) -> str:
     return "\r\n".join(lines)
 
 
-def write_ics(db_path: str, ics_path: str, calendar_name: str = "SGW Essen",
+def wrap_calendar(calname: str, caldesc: str, vevents: list[str]) -> str:
+    return "\r\n".join([
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        _fold(f"PRODID:{config.CLUB.prodid}"),
+        _fold(f"X-WR-CALNAME:{_esc(calname)}"),
+        _fold(f"X-WR-CALDESC:{_esc(caldesc)}"),
+        "X-WR-TIMEZONE:Europe/Berlin",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT12H",
+        "X-PUBLISHED-TTL:PT12H",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        *vevents,
+        "END:VCALENDAR",
+    ]) + "\r\n"
+
+
+def write_empty_if_missing(ics_path: str, calendar_name: str) -> bool:
+    """A team without games yet still gets a file, so its URL works and the admin
+    app does not take the missing calendar for an outage. Never touches a file
+    that exists: it may hold last season's games."""
+    target = Path(ics_path)
+    if target.exists():
+        return False
+    target.write_bytes(wrap_calendar(calendar_name, config.CLUB.team_description, []).encode("utf-8"))
+    return True
+
+
+def write_ics(db_path: str, ics_path: str, calendar_name: str | None = None,
               today: date | None = None) -> int:
     """Return number of events written."""
     today = today or datetime.now(tz=BERLIN).date()
@@ -230,20 +258,6 @@ def write_ics(db_path: str, ics_path: str, calendar_name: str = "SGW Essen",
 
     vevents = [v for v in (_build_vevent(dict(r), dtstamp, today) for r in rows) if v]
 
-    cal = "\r\n".join([
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//SGW Essen//sgw_scraper//DE",
-        _fold(f"X-WR-CALNAME:{_esc(calendar_name)}"),
-        _fold(f"X-WR-CALDESC:{_esc('Spiele der SG Wasserball Essen, Daten vom DSV')}"),
-        "X-WR-TIMEZONE:Europe/Berlin",
-        "REFRESH-INTERVAL;VALUE=DURATION:PT12H",
-        "X-PUBLISHED-TTL:PT12H",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        *vevents,
-        "END:VCALENDAR",
-    ]) + "\r\n"
-
+    cal = wrap_calendar(calendar_name or config.CLUB.short_name, config.CLUB.team_description, vevents)
     write_if_changed(ics_path, cal)
     return len(vevents)

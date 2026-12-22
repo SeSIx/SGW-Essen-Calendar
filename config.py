@@ -1,11 +1,24 @@
 """Configuration and season arithmetic for the DSV water-polo scraper."""
 
+import os
+import sys
 from datetime import date
+from pathlib import Path
+
+import club
+
+# Where club.toml, custom_events.json, output/ and the calendars live. Another
+# club's repository holds only those and points here at its own checkout.
+ROOT = Path(os.environ.get("CALENDAR_ROOT") or Path(__file__).parent).resolve()
+try:
+    CLUB = club.load(ROOT / "club.toml")
+except club.ClubError as exc:
+    sys.exit(f"[Config] {exc}")
 
 BASE_URL = "https://dsvdaten.dsv.de"
 CLUBS_URL = f"{BASE_URL}/Modules/WB/Clubs.aspx"
 
-CLUB_ID = "6638"
+CLUB_ID = CLUB.dsv_id
 
 # --- Season handling -------------------------------------------------------
 # A DSV season key is the starting year: "2025" means the 2025/2026 season.

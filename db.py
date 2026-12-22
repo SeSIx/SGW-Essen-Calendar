@@ -2,6 +2,8 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
+import config
+
 _SCHEMA = """
 PRAGMA foreign_keys = ON;
 
@@ -89,7 +91,7 @@ JOIN games g ON g.id = ps.game_id
 GROUP BY g.competition, ps.player_name
 ORDER BY g.competition, goals DESC, ps.player_name;
 
--- Essen team stats per competition
+-- Our team stats per competition
 CREATE VIEW v_team_by_competition AS
 SELECT
     g.competition,
@@ -207,26 +209,8 @@ def replace_team_stats(
 
 
 def slug_for_team(team_name: str, competition: str) -> str:
-    team_name = (team_name or "").strip()
-    comp_upper = (competition or "").upper()
-    # Youth age class takes priority — youth women still bucket by age.
-    if comp_upper.startswith("U12"):
-        suffix = "u12"
-    elif comp_upper.startswith("U14"):
-        suffix = "u14"
-    elif comp_upper.startswith("U16"):
-        suffix = "u16"
-    elif comp_upper.startswith("U18"):
-        suffix = "u18"
-    elif team_name.endswith(" III"):
-        suffix = "herren_3"
-    elif team_name.endswith(" II"):
-        suffix = "herren_2"
-    elif "Damen" in team_name or "weiblich" in comp_upper.lower():
-        suffix = "damen"
-    else:
-        suffix = "herren_1"
-    return f"sgw_essen_{suffix}"
+    """Name of the team's database and calendar file, without the suffix."""
+    return config.CLUB.file_slug(config.CLUB.team_for(team_name, competition))
 
 
 # ---------------------------------------------------------------------------

@@ -42,7 +42,8 @@ flowchart TD
 
 | Module | Responsibility |
 |---|---|
-| `config.py` | Endpoints, club id, and the season arithmetic that decides which DSV seasons to scrape |
+| `club.py` | Loads and checks `club.toml`: names, DSV id, file names, and the rules that sort a game into a team |
+| `config.py` | Endpoints, the data folder, the loaded club, and the season arithmetic that decides which DSV seasons to scrape |
 | `scraper.py` | Everything that touches the network or raw HTML. Nothing else in the project parses markup |
 | `db.py` | Schema, idempotent upserts, and the health queries the run report is built on |
 | `ics.py` | RFC 5545 rendering for a single team |
@@ -50,6 +51,17 @@ flowchart TD
 | `main.py` | Orchestration, run report, exit codes. Holds no parsing or SQL of its own |
 
 ## Design decisions
+
+### The club is data, not code
+
+Everything that differs between clubs lives in `club.toml`. `CALENDAR_ROOT` names
+the folder that holds it together with `custom_events.json`, `output/` and the
+calendars; it defaults to this repository. Another club's repository can hold
+only those files and run this code. The two are updated at different times, so a
+key added later needs a default and an unknown key only warns.
+
+A game between two of a club's own teams goes into both calendars. A team without
+games gets an empty calendar if it has none, and an existing one is never emptied.
 
 ### One SQLite file per team, not one shared database
 

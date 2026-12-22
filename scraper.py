@@ -1,5 +1,5 @@
 """
-DSV water-polo scraper for SG Wasserball Essen.
+DSV water-polo scraper for the club in club.toml.
 Uses plain requests + BeautifulSoup/lxml — no browser automation.
 """
 
@@ -11,6 +11,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from config import (
+    CLUB,
     CLUB_ID,
     CLUBS_URL,
     RATE_LIMIT_RETRIES,
@@ -447,7 +448,7 @@ def parse_game_detail(html: str, url: str, essen_team_name: str, home_team: str 
     if len(tables) < 7:
         return data
 
-    # Determine which side is the Essen team so we only parse that side.
+    # Determine which side is our team (the essen_* names predate other clubs) so we only parse that side.
     # Use caller-supplied names when available; fall back to heading scrape.
     home_team_name = home_team
     away_team_name = away_team
@@ -470,11 +471,11 @@ def parse_game_detail(html: str, url: str, essen_team_name: str, home_team: str 
     )
 
     # If heading-based detection failed, fall back: check which roster table
-    # looks more like an Essen side by looking for "Essen" in the table header
+    # looks more like our side by looking for the club in the table header
     if not essen_is_home and not essen_is_away:
         for side_idx, table_idx in enumerate((2, 3)):
             header_text = _clean(tables[table_idx].get_text(separator=" ")).lower()
-            if "essen" in header_text:
+            if CLUB.match in header_text:
                 essen_is_home = (side_idx == 0)
                 essen_is_away = (side_idx == 1)
                 break
@@ -486,6 +487,6 @@ def parse_game_detail(html: str, url: str, essen_team_name: str, home_team: str 
         data["essen_players"] = _parse_player_table(tables[3])
         data["essen_team_stats"] = _parse_mannschaft_stats(tables[5])
     else:
-        print(f"[Scraper] WARNING: could not determine Essen side for {url}")
+        print(f"[Scraper] WARNING: could not determine our side for {url}")
 
     return data

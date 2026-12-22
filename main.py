@@ -1,4 +1,4 @@
-"""main.py — orchestrator for the SGW Essen DSV water-polo scraper.
+"""main.py — orchestrator for the DSV water-polo scraper.
 
 Scrapes every relevant DSV season, stores fixtures per team in SQLite, and
 writes iCalendar files. Exits non-zero when a run produces no upcoming
@@ -10,7 +10,6 @@ import sqlite3
 import sys
 import time
 from datetime import date
-from pathlib import Path
 
 import combine
 import config
@@ -18,20 +17,9 @@ import db
 import ics
 import scraper
 
-OUTPUT_DIR = Path(__file__).parent / config.OUTPUT_DIR
-
-ESSEN_SUBSTR = "wasserball essen"
+OUTPUT_DIR = config.ROOT / config.OUTPUT_DIR
 
 _GAME_COLS_SET = set(db._GAME_COLS)
-
-
-def _essen_side(game: dict) -> str | None:
-    """Return the Essen team name from a game dict, or None if not found."""
-    for side in ("home_team", "away_team"):
-        name = game.get(side) or ""
-        if ESSEN_SUBSTR in name.lower():
-            return name
-    return None
 
 
 def _clean_game_dict(game: dict) -> dict:
@@ -82,7 +70,7 @@ def cmd_summary() -> None:
     print(f"\n{'Team':<30} {'Total':>6} {'Played':>8} {'Scheduled':>10} {'Upcoming':>9}")
     print("-" * 68)
     for db_path in dbs:
-        if db_path.name in ("custom_events.db", "sgw_termine.db"):
+        if db_path.name in ("custom_events.db", f"{combine.TERMINE}.db"):
             continue
         conn = sqlite3.connect(db_path)
         total  = conn.execute("SELECT COUNT(*) FROM games").fetchone()[0]
@@ -95,7 +83,7 @@ def cmd_summary() -> None:
 
 
 def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
-    """Fetch every season's club page and bucket Essen fixtures by team slug."""
+    """Fetch every season's club page and bucket our fixtures by team slug."""
     by_id: dict[str, dict] = {}
     for key in season_keys:
         html = scraper.fetch_club_page(key)
@@ -106,12 +94,10 @@ def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
 
     buckets: dict[str, list[dict]] = {}
     for game in by_id.values():
-        essen_name = _essen_side(game)
-        if essen_name is None:
-            continue  # DSV returns full group schedules; non-Essen fixtures are expected
-        slug = db.slug_for_team(essen_name, game.get("competition", ""))
-        game["_essen_team_name"] = essen_name
-        buckets.setdefault(slug, []).append(game)
+        # DSV returns full group schedules, so games without us are expected; a
+        # game between two of our teams goes into both calendars.
+        for slug, name in config.CLUB.own_teams(game).items():
+            buckets.setdefault(slug, []).append({**game, "_essen_team_name": name})
     return buckets
 
 
@@ -150,10 +136,14 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
             skipped = total_with_url - len(queue)
             print(f"[Main] Detail pages: {len(queue)} to fetch, {skipped} already complete")
 
-            for i, (slug, game) in enumerate(queue):
-                if i > 0:
-                    time.sleep(config.REQUEST_DELAY)
-                detail_html = scraper.fetch_game_detail(game["detail_url"])
+            pages: dict[str, str | None] = {}  # a club-internal game is queued twice
+            for slug, game in queue:
+                url = game["detail_url"]
+                if url not in pages:
+                    if pages:
+                        time.sleep(config.REQUEST_DELAY)
+                    pages[url] = scraper.fetch_game_detail(url)
+                detail_html = pages[url]
                 if detail_html is None:
                     failed += 1
                     continue
@@ -169,7 +159,7 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
                         merged[k] = v
                 db.upsert_game(conns[slug], merged)
 
-                if detail.get("essen_players"):
+                if config.CLUB.player_stats and detail.get("essen_players"):
                     db.replace_player_stats(conns[slug], game["id"], detail["essen_players"])
                 if detail.get("essen_team_stats"):
                     db.replace_team_stats(conns[slug], game["id"], detail["essen_team_stats"])
@@ -183,12 +173,16 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
     ics_counts: dict[str, int] = {}
     if write_ics_files:
         for slug in buckets:
-            ics_path = Path(__file__).parent / f"{slug}.ics"  # repo root — tracked by git
+            ics_path = OUTPUT_DIR.parent / f"{slug}.ics"  # tracked by git
             ics_counts[slug] = ics.write_ics(
                 str(OUTPUT_DIR / f"{slug}.db"), str(ics_path),
-                calendar_name=f"SGW Essen — {slug}",
+                calendar_name=config.CLUB.team_calendar_name(slug),
             )
-        print("[Main] Building sgw_termine.db + sgw_termine.ics...")
+        for team in config.CLUB.visible_teams:
+            slug = config.CLUB.file_slug(team.slug)
+            ics.write_empty_if_missing(
+                str(OUTPUT_DIR.parent / f"{slug}.ics"), config.CLUB.team_calendar_name(slug))
+        print(f"[Main] Building {combine.TERMINE}.db + {combine.TERMINE}.ics...")
         combine.build_termine_db(OUTPUT_DIR)
         combine.write_termine_ics(OUTPUT_DIR)
         combine.write_vereinstermine_ics(OUTPUT_DIR)
@@ -228,7 +222,7 @@ def _report(buckets, ics_counts, fetched, skipped, failed, today) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="SGW Essen DSV water-polo scraper")
+    parser = argparse.ArgumentParser(description=f"{config.CLUB.short_name} DSV water-polo scraper")
     parser.add_argument("--season", default=None,
                         help="Comma-separated DSV season keys (default: auto — "
                              f"currently {','.join(config.season_keys())})")

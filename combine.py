@@ -1,4 +1,4 @@
-"""combine.py — build the default calendar from Herren I + II plus club dates.
+"""combine.py — build the default calendar from its default teams plus club dates.
 
 Usage:
   python combine.py [--output-dir OUTPUT_DIR] [--add-event] [--list-events]
@@ -6,7 +6,7 @@ Usage:
 Club dates live in custom_events.json at the repository root so the scheduled
 job can see them; a legacy output/custom_events.db is migrated on first read.
 Fixtures come from the per-team databases in output/, and the result is written
-to sgw_termine.ics next to this file.
+to <feed_prefix>termine.ics in the same folder (names: club.toml).
 """
 
 import argparse
@@ -26,18 +26,21 @@ from ics import (
     data_dtstamp,
     event_url,
     to_utc,
+    wrap_calendar,
     write_if_changed,
 )
 
-OUTPUT_DIR = Path(__file__).parent / config.OUTPUT_DIR
+OUTPUT_DIR = config.ROOT / config.OUTPUT_DIR
 # Club dates live in a tracked JSON file, not in the gitignored databases:
 # the scheduled job rebuilds calendars on a fresh runner, and anything it cannot
 # see there it silently deletes from the published calendar.
-CUSTOM_EVENTS_JSON = Path(__file__).parent / "custom_events.json"
+CUSTOM_EVENTS_JSON = config.ROOT / "custom_events.json"
 LEGACY_CUSTOM_EVENTS_DB = OUTPUT_DIR / "custom_events.db"
 
-# Source DBs that feed into sgw_termine
-SOURCE_SLUGS = ("sgw_essen_herren_1", "sgw_essen_herren_2")
+# Combined calendar, and the source DBs that feed into it
+TERMINE = f"{config.CLUB.feed_prefix}termine"
+VEREINSTERMINE = f"{config.CLUB.feed_prefix}vereinstermine"
+SOURCE_SLUGS = config.CLUB.source_slugs
 
 _TERMINE_SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -143,7 +146,7 @@ def _upsert_game(conn: sqlite3.Connection, row: dict) -> None:
 
 def _sync_custom_events(termine_conn: sqlite3.Connection) -> None:
     events = load_custom_events()
-    # sgw_termine.db outlives a run through the actions cache: drop what the
+    # The combined database outlives a run through the actions cache: drop what the
     # JSON no longer lists, or deleted dates stay published forever.
     ids = [e["id"] for e in events]
     termine_conn.execute(
@@ -165,14 +168,6 @@ def _sync_custom_events(termine_conn: sqlite3.Connection) -> None:
         )
 
 
-def _source_slug(row: dict) -> str | None:
-    for side in ("home_team", "away_team"):
-        name = row.get(side) or ""
-        if "wasserball essen" in name.lower():
-            return db.slug_for_team(name, row.get("competition") or "")
-    return None
-
-
 def _drop_vanished_games(termine_conn: sqlite3.Connection, merged_ids: set[str],
                          present_slugs: set[str]) -> None:
     """Remove games their team database no longer has (withdrawn by the DSV).
@@ -186,7 +181,7 @@ def _drop_vanished_games(termine_conn: sqlite3.Connection, merged_ids: set[str],
             for t in termine_conn.execute(
                 "SELECT id, home_team, away_team, competition FROM games")
         )
-        if r["id"] not in merged_ids and _source_slug(r) in present_slugs
+        if r["id"] not in merged_ids and present_slugs.intersection(config.CLUB.own_teams(r))
     ]
     if stale:
         termine_conn.executemany("DELETE FROM games WHERE id = ?", [(i,) for i in stale])
@@ -195,7 +190,7 @@ def _drop_vanished_games(termine_conn: sqlite3.Connection, merged_ids: set[str],
 
 def build_termine_db(output_dir: Path) -> tuple[int, int]:
     """Return (game_count, custom_event_count)."""
-    termine_path = output_dir / "sgw_termine.db"
+    termine_path = output_dir / f"{TERMINE}.db"
     termine_conn = _init_termine_db(str(termine_path))
 
     game_count = 0
@@ -224,16 +219,16 @@ def build_termine_db(output_dir: Path) -> tuple[int, int]:
 
     termine_conn.commit()
     termine_conn.close()
-    print(f"[Combine] sgw_termine.db: {game_count} games, {custom_count} custom event(s)")
+    print(f"[Combine] {TERMINE}.db: {game_count} games, {custom_count} custom event(s)")
     return game_count, custom_count
 
 
 # ---------------------------------------------------------------------------
-# ICS generation for sgw_termine (games + custom events)
+# ICS generation for the combined calendar (games + custom events)
 # ---------------------------------------------------------------------------
 
 def _build_game_vevent(row: dict, dtstamp: str, today: date) -> str:
-    uid = f"{row['id']}@sgw-essen.local"
+    uid = f"{row['id']}@{config.CLUB.uid_domain}"
     home = row["home_team"] or ""
     away = row["away_team"] or ""
     comp = row["competition"] or ""
@@ -302,7 +297,7 @@ def _build_game_vevent(row: dict, dtstamp: str, today: date) -> str:
 
 
 def _build_custom_vevent(row: dict, dtstamp: str) -> str:
-    uid = f"custom-{row['id']}@sgw-essen.local"
+    uid = f"custom-{row['id']}@{config.CLUB.uid_domain}"
     lines = [
         "BEGIN:VEVENT",
         _fold(f"UID:{uid}"),
@@ -341,27 +336,10 @@ def _build_custom_vevent(row: dict, dtstamp: str) -> str:
     return "\r\n".join(lines)
 
 
-def _wrap_calendar(calname: str, caldesc: str, vevents: list[str]) -> str:
-    return "\r\n".join([
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//SGW Essen//sgw_scraper//DE",
-        _fold(f"X-WR-CALNAME:{_esc(calname)}"),
-        _fold(f"X-WR-CALDESC:{_esc(caldesc)}"),
-        "X-WR-TIMEZONE:Europe/Berlin",
-        "REFRESH-INTERVAL;VALUE=DURATION:PT12H",
-        "X-PUBLISHED-TTL:PT12H",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        *vevents,
-        "END:VCALENDAR",
-    ]) + "\r\n"
-
-
 def write_termine_ics(output_dir: Path, today: date | None = None) -> int:
     today = today or datetime.now(tz=BERLIN).date()
-    termine_path = output_dir / "sgw_termine.db"
-    ics_path = output_dir.parent / "sgw_termine.ics"
+    termine_path = output_dir / f"{TERMINE}.db"
+    ics_path = output_dir.parent / f"{TERMINE}.ics"
 
     conn = sqlite3.connect(str(termine_path))
     dtstamp = data_dtstamp(conn)
@@ -379,10 +357,9 @@ def write_termine_ics(output_dir: Path, today: date | None = None) -> int:
     for r in custom_rows:
         vevents.append(_build_custom_vevent(dict(r), dtstamp))
 
-    cal = _wrap_calendar("SGW Essen Termine",
-                         "Spiele und Vereinstermine der SG Wasserball Essen", vevents)
+    cal = wrap_calendar(config.CLUB.combined_name, config.CLUB.combined_description, vevents)
     write_if_changed(str(ics_path), cal)
-    print(f"[Combine] sgw_termine.ics: {len(vevents)} event(s) written to {ics_path}")
+    print(f"[Combine] {TERMINE}.ics: {len(vevents)} event(s) written to {ics_path}")
     return len(vevents)
 
 
@@ -392,9 +369,9 @@ def write_vereinstermine_ics(output_dir: Path) -> int:
     The default feed bundles them with the two men's teams, so anyone who only
     wants Herren I had to choose between their own fixtures and the meetings.
     """
-    ics_path = output_dir.parent / "sgw_vereinstermine.ics"
+    ics_path = output_dir.parent / f"{VEREINSTERMINE}.ics"
 
-    conn = sqlite3.connect(str(output_dir / "sgw_termine.db"))
+    conn = sqlite3.connect(str(output_dir / f"{TERMINE}.db"))
     dtstamp = data_dtstamp(conn)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
@@ -402,10 +379,9 @@ def write_vereinstermine_ics(output_dir: Path) -> int:
     conn.close()
 
     vevents = [_build_custom_vevent(dict(r), dtstamp) for r in rows]
-    cal = _wrap_calendar("SGW Essen Vereinstermine",
-                         "Vereinstermine der SG Wasserball Essen", vevents)
+    cal = wrap_calendar(config.CLUB.club_dates_name, config.CLUB.club_dates_description, vevents)
     write_if_changed(str(ics_path), cal)
-    print(f"[Combine] sgw_vereinstermine.ics: {len(vevents)} event(s) written to {ics_path}")
+    print(f"[Combine] {VEREINSTERMINE}.ics: {len(vevents)} event(s) written to {ics_path}")
     return len(vevents)
 
 
@@ -459,7 +435,7 @@ def cmd_list_events() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build sgw_termine.db, sgw_termine.ics and sgw_vereinstermine.ics")
+    parser = argparse.ArgumentParser(description="Build the combined and the club-dates calendar")
     parser.add_argument("--output-dir", default=str(OUTPUT_DIR),
                         help=f"Directory with per-team DBs (default: {OUTPUT_DIR})")
     parser.add_argument("--add-event", action="store_true",

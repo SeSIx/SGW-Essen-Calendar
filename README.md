@@ -97,7 +97,9 @@ Python 3.12 · requests · BeautifulSoup/lxml · SQLite · pytest · ruff · Git
 | `db.py` | SQLite schema, non-destructive upserts, health queries |
 | `ics.py` | RFC 5545 calendar generation per team |
 | `combine.py` | Default calendar (Men I + II) plus club dates from `custom_events.json`, and the club-dates-only calendar |
-| `config.py` | URLs, club id, season arithmetic |
+| `club.toml` | The club: names, DSV id, teams, file names |
+| `club.py` | Reads and checks `club.toml`, sorts games into teams |
+| `config.py` | URLs, data folder, season arithmetic |
 | `tests/` | Offline suite driven by captured DSV HTML |
 | `.github/workflows/` | Test, scrape and live-smoke automation |
 
