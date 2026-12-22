@@ -141,11 +141,13 @@ class GameCache:
             except (StoreError, ValueError, KeyError, AttributeError, TypeError):
                 # Outage or unreadable calendar: serve the last good copy and do not
                 # retry for RETRY_AFTER seconds, so a down GitHub is not hit per request.
-                kept = cached[1] if cached else []
                 with self._lock:
-                    self._cache[team] = (self._clock() + RETRY_AFTER, kept, False)
-                stale = True
-                out.extend(kept)
+                    current = self._cache.get(team)
+                    if current is cached:  # otherwise another request has stored a newer result
+                        current = (self._clock() + RETRY_AFTER, cached[1] if cached else [], False)
+                        self._cache[team] = current
+                out.extend(current[1])
+                stale |= not current[2]
                 continue
             with self._lock:
                 self._cache[team] = (self._clock() + self._ttl, fresh, True)
