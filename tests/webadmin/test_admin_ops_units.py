@@ -94,6 +94,9 @@ def test_readme_restore_revokes_old_sessions():
     section = readme.split("Backup wiederherstellen", 1)[1]
     assert "sgw-admin logout-all <login>" in section
     assert "Einladungen" in section
+    start = section.index("compose.yml start sgw-admin")
+    assert section.index("sgw-admin logout-all <login>") < start
+    assert section.index("sgw-admin invite <login>") < start
 
 
 def test_readme_conf_template_has_no_inline_comment():

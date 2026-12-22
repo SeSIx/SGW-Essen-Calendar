@@ -143,7 +143,7 @@ docker compose -f admin/compose.yml run --rm --no-deps --user root \
 docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin users
 ```
 
-Der Stand des Backups kann Sitzungen und Links enthalten, die inzwischen widerrufen wurden. Sie
+Der Stand des Backups kann Sitzungen und Einladungen enthalten, die inzwischen widerrufen wurden. Sie
 gelten wieder, sobald die App läuft. Deshalb vor dem Start für jedes Konto in der Liste die
 Sitzungen beenden und für jedes Konto mit „Einladung offen“ einen neuen Link ausstellen, der den
 alten ersetzt:
