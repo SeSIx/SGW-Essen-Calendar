@@ -25,3 +25,50 @@ jobs:
 
       - name: Run offline test suite
         run: pytest
+
+  # Other clubs' repositories run the code of the branch "stable". It follows main
+  # only after green tests; the repository variable HOLD_STABLE=1 keeps it in place.
+  publish:
+    needs: test
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Move stable forward
+        if: needs.test.result == 'success' && vars.HOLD_STABLE != '1'
+        run: |
+          if ! gh api "repos/$GH_REPO/git/ref/heads/stable" --silent 2>/dev/null; then
+            gh api "repos/$GH_REPO/git/refs" -f ref=refs/heads/stable -f sha="$GITHUB_SHA" --jq .object.sha
+            exit
+          fi
+          status=$(gh api "repos/$GH_REPO/compare/stable...$GITHUB_SHA" --jq .status)
+          case "$status" in
+            ahead) gh api -X PATCH "repos/$GH_REPO/git/refs/heads/stable" -f sha="$GITHUB_SHA" --jq .object.sha ;;
+            identical | behind) echo "stable is already at or past this commit." ;;
+            *) echo "::error::stable has diverged from main ($status)"; exit 1 ;;
+          esac
+
+      - name: Report red tests
+        if: needs.test.result == 'failure'
+        run: |
+          gh label create tests-red --color B60205 \
+            --description "Tests fail on main, other clubs get no updates" --force
+          run="[Run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+          existing=$(gh issue list --label tests-red --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh issue create --title "Tests fail on main" --label tests-red \
+              --body "Until they pass, code changes do not reach the other clubs' calendars. $run"
+          fi
+
+      - name: Close the report
+        if: needs.test.result == 'success'
+        run: |
+          gh issue list --label tests-red --state open --json number --jq '.[].number' |
+          while read -r n; do
+            gh issue close "$n" --comment "Tests pass again: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          done

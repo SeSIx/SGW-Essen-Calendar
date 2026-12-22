@@ -127,14 +127,14 @@ def _players(folder, slug):
 
 def test_player_statistics_are_stored_only_where_the_club_wants_them(folder):
     _run(folder)
-    assert _players(folder, "wsgo_masters") == set()
-
-    shutil.rmtree(folder / "output")
-    toml = folder / "club.toml"
-    toml.write_text(toml.read_text(encoding="utf-8").replace("players = false", "players = true"), encoding="utf-8")
-    _run(folder)
     assert ("2026_212__3", f"Of {MASTERS}") in _players(folder, "wsgo_masters")
     assert ("2026_212__3", f"Of {MEN}") in _players(folder, "wsgo_herren_1")
+
+    shutil.rmtree(folder / "output")
+    with (folder / "club.toml").open("a", encoding="utf-8") as toml:
+        toml.write("\n[stats]\nplayers = false\n")
+    _run(folder)
+    assert _players(folder, "wsgo_masters") == set()
 
 
 def test_a_folder_without_club_toml_is_refused(tmp_path):

@@ -42,7 +42,3 @@ rules = [
   { team = "herren_2", name_suffix = " II" },
   { team = "damen", competition_contains = "weiblich" },
 ]
-
-[stats]
-# Off until the club has agreed; the DSV still serves old games, so they can be added later.
-players = false

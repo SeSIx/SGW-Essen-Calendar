@@ -167,10 +167,11 @@ run and executed nightly by their own workflow.
 
 | Concern | Where |
 |---|---|
-| Twice-daily scrape and commit | `.github/workflows/update-calendar.yml` |
+| Twice-daily scrape and commit | `.github/workflows/update-calendar.yml`, which calls the shared `club-calendar.yml` |
 | Tests and lint on every push | `.github/workflows/tests.yml` |
+| Code for other clubs' repositories | branch `stable`, moved to `main` by `tests.yml` after green tests; the repository variable `HOLD_STABLE=1` stops that |
 | Nightly live check against the DSV | `.github/workflows/live-smoke.yml` |
-| Alarms | GitHub issue labelled `scrape-alarm`, deduplicated to one open issue, closed by the next successful scheduled run |
+| Alarms | GitHub issue labelled `scrape-alarm`, deduplicated to one open issue, closed by the next successful scheduled run; red tests on `main` open one labelled `tests-red` |
 
 Automation commits as `SGW Bot <bot@sgw-essen.local>`, which keeps machine commits
 visually distinct from human ones.

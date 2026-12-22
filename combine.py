@@ -11,6 +11,7 @@ to <feed_prefix>termine.ics in the same folder (names: club.toml).
 
 import argparse
 import sqlite3
+import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -442,6 +443,8 @@ def main() -> None:
                         help="Interactively add a club date to custom_events.json")
     parser.add_argument("--list-events", action="store_true",
                         help="List all club dates")
+    parser.add_argument("--require-sources", action="store_true",
+                        help="Exit with 3 instead of building if a team database is missing")
     args = parser.parse_args()
 
     if args.add_event:
@@ -452,6 +455,8 @@ def main() -> None:
         return
 
     out = Path(args.output_dir)
+    if args.require_sources and not all((out / f"{slug}.db").exists() for slug in SOURCE_SLUGS):
+        sys.exit(3)
     build_termine_db(out)
     write_termine_ics(out)
     write_vereinstermine_ics(out)

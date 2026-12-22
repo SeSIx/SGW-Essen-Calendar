@@ -69,7 +69,7 @@ def test_essen_published_names(essen):
 def test_oberhausen_published_names(wsgo):
     assert wsgo.source_slugs == ("wsgo_herren_1", "wsgo_herren_2")
     assert wsgo.team_calendar_name("wsgo_masters") == "WSG Oberhausen Masters"
-    assert wsgo.player_stats is False
+    assert wsgo.player_stats is True
 
 
 def _game(home, away, competition="Ruhrgebietsliga männlich"):
