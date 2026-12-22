@@ -146,3 +146,8 @@ def test_a_folder_without_club_toml_is_refused(tmp_path):
 def test_the_club_id_reaches_the_scraper(folder):
     done = _python(folder, "-c", "import scraper; print(scraper.CLUB_ID)")
     assert done.stdout.strip() == "6552"
+
+
+def test_an_undated_internal_game_is_reported_once(folder):
+    out = _run(folder, [*GAMES, {**_game(8, MASTERS, MEN), "game_date": None}])
+    assert "1 game(s) have no date" in out

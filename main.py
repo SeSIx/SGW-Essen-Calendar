@@ -195,14 +195,14 @@ def _report(buckets, ics_counts, fetched, skipped, failed, today) -> int:
     print(f"\n{'Team':<26} {'Games':>6} {'ICS':>5} {'Upcoming':>9} {'No date':>8}")
     print("-" * 60)
     total_upcoming = 0
-    total_undated: list[str] = []
+    total_undated: set[str] = set()  # a club-internal game is in two databases
     for slug in sorted(buckets):
         conn = sqlite3.connect(OUTPUT_DIR / f"{slug}.db")
         upcoming = db.count_upcoming(conn, today)
         undated = db.undated_game_ids(conn)
         conn.close()
         total_upcoming += upcoming
-        total_undated += undated
+        total_undated.update(undated)
         print(f"{slug:<26} {len(buckets[slug]):>6} {str(ics_counts.get(slug, '-')):>5} "
               f"{upcoming:>9} {len(undated):>8}")
 

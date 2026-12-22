@@ -469,6 +469,9 @@ def parse_game_detail(html: str, url: str, essen_team_name: str, home_team: str 
         essen_team_name.lower() in away_team_name.lower()
         if away_team_name else False
     )
+    if essen_is_home and essen_is_away:  # "... Essen" is also part of "... Essen II"
+        essen_is_home = essen_team_name.strip().lower() == home_team_name.strip().lower()
+        essen_is_away = not essen_is_home
 
     # If heading-based detection failed, fall back: check which roster table
     # looks more like our side by looking for the club in the table header

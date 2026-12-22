@@ -152,6 +152,9 @@ class _Reader:
             elif isinstance(section, dict):
                 for key in section.keys() - _KNOWN[name]:
                     print(f"[Club] WARNING: {self._path.name}: ignoring unknown {name}.{key}")
+        for part, known in (("list", {"slug", "label", "hidden"}), ("rules", {"team", *_CONDITIONS})):
+            for key in {k for entry in self.tables("teams", part) for k in entry} - known:
+                print(f"[Club] WARNING: {self._path.name}: ignoring unknown teams.{part}.{key}")
 
 
 def _teams(read: _Reader) -> tuple[Team, ...]:
@@ -196,7 +199,7 @@ def load(path: Path) -> Club:
     team_name = read.text("calendar", "team_name")
     try:
         team_name.format(file="", label="")
-    except (KeyError, IndexError, ValueError) as exc:
+    except (KeyError, IndexError, ValueError, AttributeError) as exc:
         raise read.fail("calendar.team_name", "may only use {file} and {label}") from exc
 
     teams, rules = _teams(read), _rules(read)

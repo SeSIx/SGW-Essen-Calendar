@@ -62,6 +62,7 @@ def test_essen_published_names(essen):
     assert [t.slug for t in essen.visible_teams] == ["herren_1", "herren_2", "damen", "u16", "u14", "u12"]
     assert (essen.uid_domain, essen.feed_prefix) == ("sgw-essen.local", "sgw_")
     assert essen.team_calendar_name("sgw_essen_u12") == "SGW Essen — sgw_essen_u12"
+    assert essen.team_description == "Spiele der SG Wasserball Essen, Daten vom DSV"
     assert essen.player_stats is True
 
 
@@ -108,6 +109,7 @@ def _write(tmp_path, old="", new=""):
     ('uid_domain = "sgw-essen.local"', "", "calendar.uid_domain"),
     ('team_prefix = "sgw_essen_"', 'team_prefix = "../x"', "calendar.team_prefix"),
     ("SGW Essen — {file}", "SGW Essen — {fil}", "calendar.team_name"),
+    ("SGW Essen — {file}", "SGW Essen — {label.x}", "calendar.team_name"),
     ('default = ["herren_1", "herren_2"]', "default = []", "teams.default"),
     ('default = ["herren_1", "herren_2"]', 'default = ["herren_9"]', "herren_9"),
     ('fallback = "herren_1"', 'fallback = "herren"', "teams.fallback"),
@@ -138,3 +140,12 @@ def test_unknown_keys_only_warn(tmp_path, capsys):
     assert club.load(path) == club.load(ESSEN)
     out = capsys.readouterr().out
     assert "calendar.later" in out and "app" in out
+
+
+@pytest.mark.parametrize(("old", "new", "key"), [
+    ('label = "U18", hidden = true', 'label = "U18", hiden = true', "teams.list.hiden"),
+    ('{ team = "u12", competition_prefix', '{ team = "u12", note = "x", competition_prefix', "teams.rules.note"),
+])
+def test_a_typo_inside_a_team_or_rule_warns(tmp_path, capsys, old, new, key):
+    club.load(_write(tmp_path, old, new))
+    assert key in capsys.readouterr().out

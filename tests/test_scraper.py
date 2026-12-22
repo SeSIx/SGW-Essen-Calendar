@@ -81,3 +81,19 @@ def test_parse_game_detail_yields_player_stats(game_detail, games):
     assert all(p["player_name"] for p in players), "every roster row needs a name"
     assert all(isinstance(p["goals"], int) for p in players)
     assert sum(p["goals"] for p in players) > 0, "a played game must have scorers"
+
+
+def test_each_team_of_an_internal_game_gets_its_own_roster(game_detail):
+    """The first team's name is contained in the second team's."""
+    first, second = "SG Wasserball Essen", "SG Wasserball Essen II"
+
+    def roster(team, home, away):
+        detail = scraper.parse_game_detail(game_detail, "https://example.org", team, home_team=home, away_team=away)
+        return [p["player_name"] for p in detail["essen_players"]], detail["essen_team_stats"]
+
+    home, away = roster("Home", "Home", "Away"), roster("Away", "Home", "Away")
+    assert home[0] and away[0] and home[0] != away[0]
+    assert roster(first, second, first) == away
+    assert roster(second, second, first) == home
+    assert roster(first, first, second) == home
+    assert roster(second, first, second) == away
