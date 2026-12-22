@@ -1,0 +1,239 @@
+"""club.py — everything that differs between clubs, read from club.toml.
+
+The scraper and the calendar builder are shared by several clubs' repositories.
+An outside club.toml and this code are updated at different times, so a key
+added later needs a default, and a key this version does not know only warns.
+"""
+
+import re
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+_FILE_PART = re.compile(r"[a-z0-9_]+")
+_DOMAIN = re.compile(r"[a-z0-9.-]+")
+# File names of the calendars that are not a team's.
+_RESERVED = ("termine", "vereinstermine")
+_CONDITIONS = ("competition_prefix", "competition_contains", "name_suffix", "name_contains")
+_KNOWN = {
+    "club": {"name", "short_name", "dsv_id", "match"},
+    "calendar": {"team_prefix", "feed_prefix", "uid_domain", "prodid", "team_name",
+                 "team_description", "combined_name", "combined_description",
+                 "club_dates_name", "club_dates_description"},
+    "teams": {"default", "fallback", "list", "rules"},
+    "stats": {"players"},
+}
+
+
+class ClubError(ValueError):
+    """club.toml is missing, unreadable or incomplete."""
+
+
+@dataclass(frozen=True)
+class Team:
+    slug: str
+    label: str
+    hidden: bool = False
+
+
+@dataclass(frozen=True)
+class Rule:
+    team: str
+    condition: str  # one of _CONDITIONS
+    value: str
+
+    def matches(self, name: str, competition: str) -> bool:
+        # DSV competitions vary in case, team names do not.
+        if self.condition == "competition_prefix":
+            return competition.upper().startswith(self.value.upper())
+        if self.condition == "competition_contains":
+            return self.value.lower() in competition.lower()
+        if self.condition == "name_suffix":
+            return name.endswith(self.value)
+        return self.value in name
+
+
+@dataclass(frozen=True)
+class Club:
+    name: str
+    short_name: str
+    dsv_id: str
+    match: str
+    team_prefix: str
+    feed_prefix: str
+    uid_domain: str
+    prodid: str
+    team_name: str
+    team_description: str
+    combined_name: str
+    combined_description: str
+    club_dates_name: str
+    club_dates_description: str
+    teams: tuple[Team, ...]
+    rules: tuple[Rule, ...]
+    fallback_team: str
+    default_teams: tuple[str, ...]
+    player_stats: bool = True
+
+    @property
+    def visible_teams(self) -> tuple[Team, ...]:
+        return tuple(t for t in self.teams if not t.hidden)
+
+    @property
+    def source_slugs(self) -> tuple[str, ...]:
+        """File names (without suffix) of the teams in the combined calendar."""
+        return tuple(self.file_slug(team) for team in self.default_teams)
+
+    def file_slug(self, team: str) -> str:
+        return f"{self.team_prefix}{team}"
+
+    def team_for(self, name: str, competition: str) -> str:
+        name, competition = (name or "").strip(), competition or ""
+        for rule in self.rules:
+            if rule.matches(name, competition):
+                return rule.team
+        return self.fallback_team
+
+    def own_teams(self, row: Mapping[str, Any]) -> dict[str, str]:
+        """File slug -> DSV team name for each of our sides in a game, home side first.
+
+        Two sides are ours when the club's teams play each other.
+        """
+        found: dict[str, str] = {}
+        for side in ("home_team", "away_team"):
+            name = row.get(side) or ""
+            if self.match in name.lower():
+                slug = self.file_slug(self.team_for(name, row.get("competition") or ""))
+                found.setdefault(slug, name)
+        return found
+
+    def team_calendar_name(self, file_slug: str) -> str:
+        team = file_slug.removeprefix(self.team_prefix)
+        label = next((t.label for t in self.teams if t.slug == team), team)
+        return self.team_name.format(file=file_slug, label=label)
+
+
+class _Reader:
+    """Typed access to one file, naming file and key in every complaint."""
+
+    def __init__(self, path: Path, data: dict):
+        self._path = path
+        self._data = data
+
+    def fail(self, key: str, problem: str) -> ClubError:
+        return ClubError(f"{self._path}: {key} {problem}")
+
+    def section(self, name: str, required: bool = True) -> dict:
+        value = self._data.get(name, None if required else {})
+        if not isinstance(value, dict):
+            raise self.fail(f"[{name}]", "is missing or not a section")
+        return value
+
+    def text(self, section: str, key: str, pattern: re.Pattern | None = None) -> str:
+        value = self.section(section).get(key)
+        if not isinstance(value, str) or not value.strip() or not value.isprintable():
+            raise self.fail(f"{section}.{key}", "is missing or not a non-empty text")
+        if pattern and not pattern.fullmatch(value):
+            raise self.fail(f"{section}.{key}", f"has characters outside {pattern.pattern}")
+        return value
+
+    def tables(self, section: str, key: str) -> list[dict]:
+        value = self.section(section).get(key)
+        if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
+            raise self.fail(f"{section}.{key}", "is missing or not a list of tables")
+        return value
+
+    def warn_unknown(self) -> None:
+        for name, section in self._data.items():
+            if name not in _KNOWN:
+                print(f"[Club] WARNING: {self._path.name}: ignoring unknown {name}")
+            elif isinstance(section, dict):
+                for key in section.keys() - _KNOWN[name]:
+                    print(f"[Club] WARNING: {self._path.name}: ignoring unknown {name}.{key}")
+
+
+def _teams(read: _Reader) -> tuple[Team, ...]:
+    teams: list[Team] = []
+    for raw in read.tables("teams", "list"):
+        slug, label, hidden = raw.get("slug"), raw.get("label"), raw.get("hidden", False)
+        if not isinstance(slug, str) or not _FILE_PART.fullmatch(slug) or slug in _RESERVED:
+            raise read.fail("teams.list", f"has an unusable slug {slug!r}")
+        if not isinstance(label, str) or not label.strip() or not isinstance(hidden, bool):
+            raise read.fail("teams.list", f"has an unusable label or hidden value for {slug!r}")
+        if slug in {t.slug for t in teams}:
+            raise read.fail("teams.list", f"lists {slug!r} twice")
+        teams.append(Team(slug, label, hidden))
+    return tuple(teams)
+
+
+def _rules(read: _Reader) -> tuple[Rule, ...]:
+    rules: list[Rule] = []
+    for raw in read.tables("teams", "rules"):
+        conditions = [key for key in _CONDITIONS if key in raw]
+        if len(conditions) != 1:
+            raise read.fail("teams.rules", f"needs exactly one of {', '.join(_CONDITIONS)} in {raw}")
+        value = raw[conditions[0]]
+        if not isinstance(value, str) or not value.strip():
+            raise read.fail("teams.rules", f"has an empty condition in {raw}")
+        rules.append(Rule(raw.get("team"), conditions[0], value))
+    return tuple(rules)
+
+
+def load(path: Path) -> Club:
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ClubError(f"{path}: cannot be read ({exc.__class__.__name__})") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise ClubError(f"{path}: is not valid TOML ({exc})") from exc
+
+    read = _Reader(path, data)
+    match = read.text("club", "match")
+    if match != match.lower():
+        raise read.fail("club.match", "must be lower case")
+    team_name = read.text("calendar", "team_name")
+    try:
+        team_name.format(file="", label="")
+    except (KeyError, IndexError, ValueError) as exc:
+        raise read.fail("calendar.team_name", "may only use {file} and {label}") from exc
+
+    teams, rules = _teams(read), _rules(read)
+    fallback = read.text("teams", "fallback")
+    default = read.section("teams").get("default")
+    if not isinstance(default, list) or not default:
+        raise read.fail("teams.default", "is missing or empty")
+    known = [t.slug for t in teams]
+    for key, used in (("teams.default", default), ("teams.fallback", [fallback]),
+                      ("teams.rules", [r.team for r in rules])):
+        for slug in used:
+            if slug not in known:
+                raise read.fail(key, f"names {slug!r}, which is not in teams.list")
+
+    player_stats = read.section("stats", required=False).get("players", True)
+    if not isinstance(player_stats, bool):
+        raise read.fail("stats.players", "must be true or false")
+    read.warn_unknown()
+
+    return Club(
+        name=read.text("club", "name"),
+        short_name=read.text("club", "short_name"),
+        dsv_id=read.text("club", "dsv_id", re.compile(r"[0-9]+")),
+        match=match,
+        team_prefix=read.text("calendar", "team_prefix", _FILE_PART),
+        feed_prefix=read.text("calendar", "feed_prefix", _FILE_PART),
+        uid_domain=read.text("calendar", "uid_domain", _DOMAIN),
+        prodid=read.text("calendar", "prodid"),
+        team_name=team_name,
+        team_description=read.text("calendar", "team_description"),
+        combined_name=read.text("calendar", "combined_name"),
+        combined_description=read.text("calendar", "combined_description"),
+        club_dates_name=read.text("calendar", "club_dates_name"),
+        club_dates_description=read.text("calendar", "club_dates_description"),
+        teams=teams,
+        rules=rules,
+        fallback_team=fallback,
+        default_teams=tuple(default),
+        player_stats=player_stats,
+    )

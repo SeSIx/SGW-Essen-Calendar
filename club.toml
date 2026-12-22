@@ -1,0 +1,52 @@
+# The club this repository publishes calendars for. Shared code reads every
+# club-specific value from here; see club.py for the rules.
+
+[club]
+name = "SG Wasserball Essen"
+short_name = "SGW Essen"
+dsv_id = "6638"
+# Lower-case part of the team name that marks a side as ours in DSV data.
+match = "wasserball essen"
+
+[calendar]
+# Subscribers depend on these: changing one breaks URLs or duplicates events.
+team_prefix = "sgw_essen_"
+feed_prefix = "sgw_"
+uid_domain = "sgw-essen.local"
+prodid = "-//SGW Essen//sgw_scraper//DE"
+# {file} is the file name without .ics, {label} the team's label.
+team_name = "SGW Essen — {file}"
+team_description = "Spiele der SG Wasserball Essen, Daten vom DSV"
+combined_name = "SGW Essen Termine"
+combined_description = "Spiele und Vereinstermine der SG Wasserball Essen"
+club_dates_name = "SGW Essen Vereinstermine"
+club_dates_description = "Vereinstermine der SG Wasserball Essen"
+
+[teams]
+# Teams in the combined calendar.
+default = ["herren_1", "herren_2"]
+# Takes every game no rule matches.
+fallback = "herren_1"
+# In display order. Hidden teams are sorted out correctly but get no empty calendar.
+list = [
+  { slug = "herren_1", label = "Herren I" },
+  { slug = "herren_2", label = "Herren II" },
+  { slug = "damen", label = "Damen" },
+  { slug = "u16", label = "U16" },
+  { slug = "u14", label = "U14" },
+  { slug = "u12", label = "U12" },
+  { slug = "u18", label = "U18", hidden = true },
+  { slug = "herren_3", label = "Herren III", hidden = true },
+]
+# First match wins, one condition per rule. The youth age class comes first:
+# youth women still bucket by age.
+rules = [
+  { team = "u12", competition_prefix = "U12" },
+  { team = "u14", competition_prefix = "U14" },
+  { team = "u16", competition_prefix = "U16" },
+  { team = "u18", competition_prefix = "U18" },
+  { team = "herren_3", name_suffix = " III" },
+  { team = "herren_2", name_suffix = " II" },
+  { team = "damen", name_contains = "Damen" },
+  { team = "damen", competition_contains = "weiblich" },
+]

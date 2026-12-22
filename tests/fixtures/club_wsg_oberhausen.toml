@@ -1,0 +1,48 @@
+# Copy of club.toml in the WSG Oberhausen calendar repository.
+
+[club]
+name = "WSG Oberhausen"
+short_name = "WSG Oberhausen"
+dsv_id = "6552"
+match = "wsg oberhausen"
+
+[calendar]
+team_prefix = "wsgo_"
+feed_prefix = "wsgo_"
+uid_domain = "wsg-oberhausen.local"
+prodid = "-//WSG Oberhausen//wsgo_calendar//DE"
+team_name = "WSG Oberhausen {label}"
+team_description = "Spiele der WSG Oberhausen, Daten vom DSV"
+combined_name = "WSG Oberhausen Termine"
+combined_description = "Spiele und Vereinstermine der WSG Oberhausen"
+club_dates_name = "WSG Oberhausen Vereinstermine"
+club_dates_description = "Vereinstermine der WSG Oberhausen"
+
+[teams]
+default = ["herren_1", "herren_2"]
+fallback = "herren_1"
+list = [
+  { slug = "herren_1", label = "Herren I" },
+  { slug = "herren_2", label = "Herren II" },
+  { slug = "masters", label = "Masters" },
+  { slug = "damen", label = "Damen" },
+  { slug = "u16", label = "U16" },
+  { slug = "u14", label = "U14" },
+  { slug = "u12", label = "U12" },
+  { slug = "u10", label = "U10" },
+  { slug = "u18", label = "U18", hidden = true },
+]
+rules = [
+  { team = "u10", competition_prefix = "U10" },
+  { team = "u12", competition_prefix = "U12" },
+  { team = "u14", competition_prefix = "U14" },
+  { team = "u16", competition_prefix = "U16" },
+  { team = "u18", competition_prefix = "U18" },
+  { team = "masters", name_contains = "Masters" },
+  { team = "herren_2", name_suffix = " II" },
+  { team = "damen", competition_contains = "weiblich" },
+]
+
+[stats]
+# Off until the club has agreed; the DSV still serves old games, so they can be added later.
+players = false
