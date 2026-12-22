@@ -119,7 +119,7 @@ def test_parse_rejects_files_that_are_not_a_list(text):
 
 def test_serialize_keeps_invalid_entries_and_sorts_robustly():
     text = ce.serialize([_raw(start_date="2026-10-01"), "garbage",
-                         {"id": "x", "start_date": 5}, _raw(start_date="2026-09-01")])
+                         {"id": "x", "start_date": 5}, _raw(id="y", start_date="2026-09-01")])
     data = json.loads(text)
     assert data[0] == "garbage"
     assert data[1] == {"id": "x", "start_date": 5}
@@ -142,3 +142,14 @@ def test_repository_club_dates_are_all_valid():
     """A broken hand edit should turn CI red before it silently drops a date."""
     text = (Path(__file__).resolve().parent.parent / "custom_events.json").read_text(encoding="utf-8")
     assert ce.parse(text).invalid == []
+
+
+def test_duplicate_with_an_earlier_date_does_not_displace_the_event_after_a_save():
+    late, early = _raw(), _raw(title="Kopie", start_date="2026-08-01")
+    other = _raw(id="other", start_date="2026-08-15")
+    before = ce.parse(json.dumps([late, early, other]))
+    text = ce.serialize(before.valid + [i.raw for i in before.invalid])
+    after = ce.parse(text)
+    assert [e["title"] for e in after.valid] == [other["title"], late["title"]]
+    assert [i.raw["title"] for i in after.invalid] == ["Kopie"]
+    assert ce.serialize(after.valid + [i.raw for i in after.invalid]) == text

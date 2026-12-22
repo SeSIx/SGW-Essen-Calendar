@@ -43,6 +43,13 @@ def find(snapshot: Snapshot, event_id: str) -> object | None:
     return next((e for e in entries(snapshot) if _id_of(e) == event_id), None)
 
 
+def _replace(snapshot: Snapshot, event_id: str, new: list) -> list:
+    """Swap only the entry find() returns: a duplicate of the id may be another event."""
+    current = entries(snapshot)
+    at = next(i for i, e in enumerate(current) if _id_of(e) == event_id)
+    return current[:at] + new + current[at + 1:]
+
+
 def _rev(entry: object) -> str:
     return custom_events.event_rev(entry) if isinstance(entry, dict) else ""
 
@@ -68,7 +75,7 @@ def update(snapshot: Snapshot, event_id: str, rev: str, event: dict) -> list:
         return entries(snapshot) + [event]  # "keep my version" of a deleted event
     if current is None or _rev(current) != rev:
         raise EventConflict(current)
-    return [event if _id_of(e) == event_id else e for e in entries(snapshot)]
+    return _replace(snapshot, event_id, [event])
 
 
 def delete(snapshot: Snapshot, event_id: str, rev: str) -> list | None:
@@ -77,7 +84,7 @@ def delete(snapshot: Snapshot, event_id: str, rev: str) -> list | None:
         return None  # already gone, e.g. a second tap
     if _rev(current) != rev:
         raise EventConflict(current)
-    return [e for e in entries(snapshot) if _id_of(e) != event_id]
+    return _replace(snapshot, event_id, [])
 
 
 def commit(store: Store, mutate: Callable[[Snapshot], list | None],

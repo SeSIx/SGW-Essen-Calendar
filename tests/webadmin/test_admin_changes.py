@@ -1,5 +1,7 @@
 """Per-event conflict detection, idempotent create and the single retry."""
 
+import json
+
 import pytest
 
 import custom_events
@@ -92,6 +94,22 @@ def test_broken_entries_are_carried_along_and_editable():
     fixed = {**EVENT_MULTI, "id": "kaputt-1"}
     repaired = changes.update(s, "kaputt-1", custom_events.event_rev(BROKEN), fixed)
     assert fixed in repaired and BROKEN not in repaired
+
+
+def _with_duplicate():
+    duplicate = edited(EVENT_TIMED, title="Kopie", start_date="2026-11-01")
+    return duplicate, Snapshot(custom_events.parse(json.dumps([EVENT_TIMED, duplicate])), "sha-1")
+
+
+def test_update_leaves_a_duplicate_of_the_id_alone():
+    duplicate, s = _with_duplicate()
+    new = edited(EVENT_TIMED, title="Mein")
+    assert changes.update(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED), new) == [new, duplicate]
+
+
+def test_delete_leaves_a_duplicate_of_the_id_alone():
+    duplicate, s = _with_duplicate()
+    assert changes.delete(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED)) == [duplicate]
 
 
 def test_message_and_author():
