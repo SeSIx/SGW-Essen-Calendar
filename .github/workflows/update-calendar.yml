@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: output
-          key: dsv-data-${{ github.run_id }}
+          key: dsv-data-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             dsv-data-
 
@@ -107,7 +107,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: output
-          key: dsv-data-${{ github.run_id }}
+          key: dsv-data-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Subscribers from before the branch consolidation still poll the old
       # sgw-scraper-rewrite URL, so it has to follow the default branch on
