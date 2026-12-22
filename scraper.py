@@ -82,12 +82,12 @@ def build_google_maps_url(address: str) -> str:
 # Club page: GET + POST
 # ---------------------------------------------------------------------------
 
-def fetch_club_page(season_year: str = SEASON_YEAR) -> str:
+def fetch_club_page(season_year: str = SEASON_YEAR, club_id: str = CLUB_ID) -> str:
     """
     GET Clubs.aspx to harvest hidden fields, then POST with
     season + club + button to get the full schedule table HTML.
     """
-    print(f"[Scraper] Fetching club page for season {season_year}, club {CLUB_ID}")
+    print(f"[Scraper] Fetching club page for season {season_year}, club {club_id}")
     sess = _session()
 
     resp = sess.get(CLUBS_URL, timeout=30)
@@ -102,7 +102,7 @@ def fetch_club_page(season_year: str = SEASON_YEAR) -> str:
     payload = {
         **hidden,
         "ClubsSeasonSelect": season_year,
-        "ClubsClubsSelect": CLUB_ID,
+        "ClubsClubsSelect": club_id,
         "ClubsSubmitButton": "Daten laden",
     }
 

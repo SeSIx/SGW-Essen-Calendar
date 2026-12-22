@@ -6,6 +6,7 @@ fixtures at all, which is how a silently dead calendar gets noticed.
 """
 
 import argparse
+import itertools
 import sqlite3
 import sys
 import time
@@ -27,6 +28,13 @@ def _clean_game_dict(game: dict) -> dict:
     return {k: v for k, v in game.items() if k in _GAME_COLS_SET}
 
 
+def _is_joint(slug: str, season_key: str, game: dict) -> bool:
+    """True if a stored or listed game of this calendar comes from another club's page."""
+    return not config.CLUB.own_teams(game) and any(
+        config.CLUB.file_slug(j.team) == slug and j.season == season_key and j.host_name(game)
+        for j in config.CLUB.joint_teams)
+
+
 def _prune_withdrawn(conn: sqlite3.Connection, slug: str, bucket: list[dict],
                      season_keys: list[str]) -> int:
     """Delete stored fixtures the DSV no longer lists for this team.
@@ -35,15 +43,20 @@ def _prune_withdrawn(conn: sqlite3.Connection, slug: str, bucket: list[dict],
     next to its replacement. A truncated club page must not wipe real games,
     though: a season is only pruned when the fresh listing still has games for
     this team, and never when more than half of its stored games would go.
+    Joint games come from another club's page, so they are judged separately.
     """
-    stored = [r[0] for r in conn.execute("SELECT id FROM games")]
+    rows = conn.execute("SELECT id, competition, home_team, away_team FROM games")
+    stored = [dict(zip(("id", "competition", "home_team", "away_team"), r, strict=True)) for r in rows]
     removed = 0
-    for key in season_keys:
-        prefix = f"{key}_"
-        fresh = {g["id"] for g in bucket if g["id"].startswith(prefix)}
+    for key, joint in itertools.product(season_keys, (False, True)):
+        def listed(games, key=key, joint=joint):
+            return [g["id"] for g in games
+                    if g["id"].startswith(f"{key}_") and _is_joint(slug, key, g) == joint]
+
+        fresh = set(listed(bucket))
         if not fresh:
             continue
-        season_ids = [i for i in stored if i.startswith(prefix)]
+        season_ids = listed(stored)
         stale = [i for i in season_ids if i not in fresh]
         if not stale:
             continue
@@ -101,6 +114,32 @@ def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
     return buckets
 
 
+def _add_joint_games(buckets: dict[str, list[dict]], season_keys: list[str]) -> None:
+    """Add the games our players play in another club's team.
+
+    The other club's page must never stop our own calendars.
+    """
+    for joint in config.CLUB.joint_teams:
+        if joint.season not in season_keys:
+            continue
+        slug = config.CLUB.file_slug(joint.team)
+        time.sleep(config.REQUEST_DELAY)
+        try:
+            listing = scraper.parse_games(
+                scraper.fetch_club_page(joint.season, joint.dsv_id), joint.season)
+        except Exception as exc:
+            print(f"[Main] WARNING: joint games of {slug} not read: {exc.__class__.__name__}: {exc}")
+            continue
+        known = {g["id"] for g in buckets.get(slug, [])}
+        games = [{**g, "_essen_team_name": name} for g in listing
+                 if g["id"] not in known and (name := joint.host_name(g))]
+        if not games:
+            print(f"[Main] WARNING: no joint games of {slug} in the listing of club {joint.dsv_id}")
+            continue
+        buckets.setdefault(slug, []).extend(games)
+        print(f"[Main] {slug}: {len(games)} joint game(s) from club {joint.dsv_id}")
+
+
 def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: bool,
                force_details: bool = False) -> int:
     """Run the full pipeline. Returns a process exit code."""
@@ -108,6 +147,7 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
     today = date.today()
 
     buckets = _collect_games(season_keys)
+    _add_joint_games(buckets, season_keys)
     print(f"[Main] Bucketed into {len(buckets)} team(s): {', '.join(sorted(buckets))}")
 
     fetched = skipped = failed = 0

@@ -16,13 +16,14 @@ _FILE_PART = re.compile(r"[a-z0-9_]+")
 _DOMAIN = re.compile(r"[a-z0-9.-]+")
 # File names of the calendars that are not a team's.
 _RESERVED = ("termine", "vereinstermine")
+_SEASON = re.compile(r"20[0-9]{2}")
 _CONDITIONS = ("competition_prefix", "competition_contains", "name_suffix", "name_contains")
 _KNOWN = {
     "club": {"name", "short_name", "dsv_id", "match"},
     "calendar": {"team_prefix", "feed_prefix", "uid_domain", "prodid", "team_name",
                  "team_description", "combined_name", "combined_description",
                  "club_dates_name", "club_dates_description"},
-    "teams": {"default", "fallback", "list", "rules"},
+    "teams": {"default", "fallback", "list", "rules", "joint"},
     "stats": {"players"},
 }
 
@@ -56,6 +57,24 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class JointTeam:
+    """One of our teams that plays a competition inside another club's team."""
+
+    team: str
+    season: str  # DSV key; joint teams are agreed for one season
+    dsv_id: str
+    match: str
+    competition_prefix: str
+
+    def host_name(self, row: Mapping[str, Any]) -> str | None:
+        """The other club's team name if this is one of the joint team's games."""
+        if not (row.get("competition") or "").upper().startswith(self.competition_prefix.upper()):
+            return None
+        names = (row.get(side) or "" for side in ("home_team", "away_team"))
+        return next((name for name in names if self.match in name.lower()), None)
+
+
+@dataclass(frozen=True)
 class Club:
     name: str
     short_name: str
@@ -76,6 +95,7 @@ class Club:
     fallback_team: str
     default_teams: tuple[str, ...]
     player_stats: bool = True
+    joint_teams: tuple[JointTeam, ...] = ()
 
     @property
     def visible_teams(self) -> tuple[Team, ...]:
@@ -152,8 +172,10 @@ class _Reader:
             elif isinstance(section, dict):
                 for key in section.keys() - _KNOWN[name]:
                     print(f"[Club] WARNING: {self._path.name}: ignoring unknown {name}.{key}")
-        for part, known in (("list", {"slug", "label", "hidden"}), ("rules", {"team", *_CONDITIONS})):
-            for key in {k for entry in self.tables("teams", part) for k in entry} - known:
+        for part, known in (("list", {"slug", "label", "hidden"}), ("rules", {"team", *_CONDITIONS}),
+                            ("joint", set(JointTeam.__dataclass_fields__))):
+            entries = self.tables("teams", part) if part in self.section("teams") else []
+            for key in {k for entry in entries for k in entry} - known:
                 print(f"[Club] WARNING: {self._path.name}: ignoring unknown teams.{part}.{key}")
 
 
@@ -184,6 +206,24 @@ def _rules(read: _Reader) -> tuple[Rule, ...]:
     return tuple(rules)
 
 
+def _joint_teams(read: _Reader) -> tuple[JointTeam, ...]:
+    if "joint" not in read.section("teams"):
+        return ()
+    joint: list[JointTeam] = []
+    for raw in read.tables("teams", "joint"):
+        values = {key: raw.get(key) for key in JointTeam.__dataclass_fields__}
+        for key, value in values.items():
+            if not isinstance(value, str) or not value.strip():
+                raise read.fail("teams.joint", f"needs a text for {key} in {raw}")
+        entry = JointTeam(**values)
+        if not _SEASON.fullmatch(entry.season) or not entry.dsv_id.isdecimal():
+            raise read.fail("teams.joint", f"needs a season like 2026 and a numeric dsv_id in {raw}")
+        if entry.match != entry.match.lower():
+            raise read.fail("teams.joint", f"needs a lower-case match in {raw}")
+        joint.append(entry)
+    return tuple(joint)
+
+
 def load(path: Path) -> Club:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -202,17 +242,23 @@ def load(path: Path) -> Club:
     except (KeyError, IndexError, ValueError, AttributeError) as exc:
         raise read.fail("calendar.team_name", "may only use {file} and {label}") from exc
 
-    teams, rules = _teams(read), _rules(read)
+    teams, rules, joint = _teams(read), _rules(read), _joint_teams(read)
     fallback = read.text("teams", "fallback")
     default = read.section("teams").get("default")
     if not isinstance(default, list) or not default:
         raise read.fail("teams.default", "is missing or empty")
     known = [t.slug for t in teams]
     for key, used in (("teams.default", default), ("teams.fallback", [fallback]),
-                      ("teams.rules", [r.team for r in rules])):
+                      ("teams.rules", [r.team for r in rules]),
+                      ("teams.joint", [j.team for j in joint])):
         for slug in used:
             if slug not in known:
                 raise read.fail(key, f"names {slug!r}, which is not in teams.list")
+
+    for entry in joint:
+        if entry.team in default:
+            # The combined calendar recognises withdrawn games by our own name only.
+            raise read.fail("teams.joint", f"cannot add games to {entry.team!r}, it is in teams.default")
 
     player_stats = read.section("stats", required=False).get("players", True)
     if not isinstance(player_stats, bool):
@@ -239,4 +285,5 @@ def load(path: Path) -> Club:
         fallback_team=fallback,
         default_teams=tuple(default),
         player_stats=player_stats,
+        joint_teams=joint,
     )

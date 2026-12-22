@@ -149,3 +149,53 @@ def test_unknown_keys_only_warn(tmp_path, capsys):
 def test_a_typo_inside_a_team_or_rule_warns(tmp_path, capsys, old, new, key):
     club.load(_write(tmp_path, old, new))
     assert key in capsys.readouterr().out
+
+
+JOINT = """
+[[teams.joint]]
+team = "u12"
+season = "2026"
+dsv_id = "6552"
+match = "wsg oberhausen"
+competition_prefix = "U12 NRW"
+"""
+
+
+def _with_joint(tmp_path, old="", new=""):
+    text = ESSEN.read_text(encoding="utf-8").split("[[teams.joint]]")[0] + JOINT.replace(old, new, 1)
+    path = tmp_path / "club.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_a_joint_team_claims_only_its_competition(tmp_path):
+    (joint,) = club.load(_with_joint(tmp_path)).joint_teams
+    assert (joint.team, joint.season, joint.dsv_id) == ("u12", "2026", "6552")
+    host = "WSG Oberhausen 97/27"
+    assert joint.host_name(_game(host, "SC Aqua Köln", "U12 NRW - Gruppe B mixed")) == host
+    assert joint.host_name(_game("SC Aqua Köln", host, "U12 NRW - Gruppe B mixed")) == host
+    assert joint.host_name(_game(host, "ASC Duisburg", "U12 Ruhrgebietsliga - Gruppe A mixed")) is None
+    assert joint.host_name(_game("SC Aqua Köln", "Aachener SV 06", "U12 NRW - Gruppe B mixed")) is None
+    assert joint.host_name(_game(None, host, None)) is None
+
+
+def test_no_joint_team_is_the_default(wsgo):
+    assert wsgo.joint_teams == ()
+
+
+def test_essens_u12_plays_the_nrw_league_with_oberhausen(essen):
+    assert [(j.team, j.season, j.dsv_id, j.competition_prefix) for j in essen.joint_teams] == [
+        ("u12", "2026", "6552", "U12 NRW")]
+
+
+@pytest.mark.parametrize(("old", "new", "message"), [
+    ('team = "u12"', 'team = "u13"', "u13"),
+    ('team = "u12"', 'team = "herren_1"', "herren_1"),  # the combined calendar would keep withdrawn games
+    ('season = "2026"', 'season = "26/27"', "teams.joint"),
+    ('dsv_id = "6552"', "", "teams.joint"),
+    ('match = "wsg oberhausen"', 'match = "WSG Oberhausen"', "teams.joint"),
+    ('competition_prefix = "U12 NRW"', 'competition_prefix = " "', "teams.joint"),
+])
+def test_a_broken_joint_team_is_refused(tmp_path, old, new, message):
+    with pytest.raises(club.ClubError, match=message):
+        club.load(_with_joint(tmp_path, old, new))

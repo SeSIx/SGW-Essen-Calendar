@@ -50,3 +50,12 @@ rules = [
   { team = "damen", name_contains = "Damen" },
   { team = "damen", competition_contains = "weiblich" },
 ]
+
+# A team that plays a competition inside another club's team: those games join our
+# team's calendar. Agreed per season; an entry for a past season does nothing.
+[[teams.joint]]
+team = "u12"
+season = "2026"
+dsv_id = "6552"  # WSG Oberhausen, together with WSV Schermbeck
+match = "wsg oberhausen"
+competition_prefix = "U12 NRW"

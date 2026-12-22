@@ -60,6 +60,11 @@ calendars; it defaults to this repository. Another club's repository can hold
 only those files and run this code. The two are updated at different times, so a
 key added later needs a default and an unknown key only warns.
 
+`[[teams.joint]]` covers a team that plays a league inside another club's team:
+Essen's U12 plays the 2026/27 NRW league as WSG Oberhausen. Only that league's
+games are read from the other club's page. If the page fails, the run goes on and
+nothing is pruned from that team.
+
 A game between two of a club's own teams goes into both calendars. A team without
 games gets an empty calendar if it has none, and an existing one is never emptied.
 
