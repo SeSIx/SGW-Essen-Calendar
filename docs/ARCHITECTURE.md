@@ -8,7 +8,8 @@ flowchart TD
 
     subgraph scrape["scraper.py"]
         CLUB["fetch_club_page(season)<br/>one page per season key"]
-        PARSE["parse_games()<br/>fixtures, teams, status"]
+        LEAGUE["fetch_league_page(url)<br/>one page per league we play in"]
+        PARSE["parse_games() · parse_league_games()<br/>fixtures, teams, status"]
         DETAIL["fetch_game_detail()<br/>venue, referees, roster<br/>4s delay + 429 backoff"]
     end
 
@@ -27,7 +28,7 @@ flowchart TD
     CUSTOM[("custom_events.json<br/>club dates, version-controlled")]
     SUBS["Calendar apps<br/>subscribed by raw URL"]
 
-    DSV --> CLUB --> PARSE --> H1 & H2 & REST
+    DSV --> CLUB --> LEAGUE --> PARSE --> H1 & H2 & REST
     PARSE -.->|"only when data is missing"| DETAIL --> H1 & H2 & REST
     H1 & H2 & REST --> TEAM --> SUBS
     H1 & H2 --> MERGE --> SUBS
@@ -67,6 +68,16 @@ nothing is pruned from that team.
 
 A game between two of a club's own teams goes into both calendars. A team without
 games gets an empty calendar if it has none, and an existing one is never emptied.
+
+### League pages complete the club page
+
+The club page leaves out the away games of teams called "Masters" (found in
+December 2026: 6 of 14 games of WSG Oberhausen Masters were missing). The league
+page of the same portal lists them, so every league a club team plays in is read
+as well and adds what the club page lacks. If a league page fails, the run goes on
+with a warning and nothing of that league is pruned; otherwise the away games would
+count as withdrawn. A league in which the club page shows no game at all stays
+unknown.
 
 ### One SQLite file per team, not one shared database
 
@@ -160,7 +171,7 @@ Calendars are verified by parsing the output back with the `icalendar` library
 rather than by string matching, so RFC 5545 violations that clients would reject
 (missing `VTIMEZONE`, wrong line endings, unescaped commas) fail the build.
 
-Three tests marked `live` hit the real portal. They are excluded from the default
+Four tests marked `live` hit the real portal. They are excluded from the default
 run and executed nightly by their own workflow.
 
 ## Operations

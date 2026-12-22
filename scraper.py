@@ -117,6 +117,63 @@ def fetch_club_page(season_year: str = SEASON_YEAR, club_id: str = CLUB_ID) -> s
 # Parse game list
 # ---------------------------------------------------------------------------
 
+def _game_row(link, season_year: str, competition: str, when: str,
+              home_team: str, away_team: str) -> dict | None:
+    """One game from a schedule row; None if its link names no game."""
+    if not link:
+        return None  # no link → no usable detail URL, skip row
+
+    href = link["href"]
+    link_text = _clean(link.get_text())
+
+    # Build absolute URL (hrefs on this page are relative to the WB/ dir)
+    if href.startswith("http"):
+        detail_url = href
+    elif href.startswith("/"):
+        detail_url = f"https://dsvdaten.dsv.de{href}"
+    else:
+        detail_url = f"https://dsvdaten.dsv.de/Modules/WB/{href}"
+
+    # Parse URL params to build composite stable ID
+    sm = re.search(r"Season=(\d+)", href)
+    lm = re.search(r"LeagueID=(\d+)", href)
+    gpm = re.search(r"Group=([^&]*)", href)
+    gm = re.search(r"GameID=(\d+)", href)
+
+    if not gm:
+        return None  # no GameID → cannot build ID, skip
+
+    season_id = sm.group(1) if sm else season_year
+    league_id = lm.group(1) if lm else "?"
+    group_id = gpm.group(1) if gpm else ""
+    game_id = f"{season_id}_{league_id}_{group_id}_{gm.group(1)}"
+
+    # Determine status and score from link text
+    score_m = re.search(r"(\d+)\s*:\s*(\d+)", link_text)
+    if score_m:
+        home_score = int(score_m.group(1))
+        away_score = int(score_m.group(2))
+        status = "played"
+    else:
+        home_score = away_score = None
+        status = "scheduled"
+
+    game_date, game_time = _parse_date(when)
+    return {
+        "id": game_id,
+        "competition": competition,
+        "game_date": game_date,
+        "game_time": game_time,
+        "home_team": home_team,
+        "away_team": away_team,
+        "home_score": home_score,
+        "away_score": away_score,
+        "status": status,
+        "detail_url": detail_url,
+        "season": f"{season_id}/{int(season_id) + 1}",
+    }
+
+
 def parse_games(html: str, season_year: str = SEASON_YEAR) -> list[dict]:
     """
     Parse the single <table> returned after the club POST.
@@ -144,69 +201,60 @@ def parse_games(html: str, season_year: str = SEASON_YEAR) -> list[dict]:
         liga_span = cells[0].find("span", title=True)
         competition = _clean(liga_span["title"]) if liga_span else texts[0]
 
-        # Column 1: date + time
-        game_date, game_time = _parse_date(texts[1])
-
-        # Columns 2 & 3: teams
+        # Columns 2 & 3: teams (column 1: date + time)
         home_team = texts[2]
         away_team = texts[3]
 
         # Column 4: result link or "mehr..."
-        info_cell = cells[4]
-        link = info_cell.find("a", href=True)
-        if not link:
-            continue  # no link → no usable detail URL, skip row
-
-        href = link["href"]
-        link_text = _clean(link.get_text())
-
-        # Build absolute URL (hrefs on this page are relative to the WB/ dir)
-        if href.startswith("http"):
-            detail_url = href
-        elif href.startswith("/"):
-            detail_url = f"https://dsvdaten.dsv.de{href}"
-        else:
-            detail_url = f"https://dsvdaten.dsv.de/Modules/WB/{href}"
-
-        # Parse URL params to build composite stable ID
-        sm = re.search(r"Season=(\d+)", href)
-        lm = re.search(r"LeagueID=(\d+)", href)
-        gpm = re.search(r"Group=([^&]*)", href)
-        gm = re.search(r"GameID=(\d+)", href)
-
-        if not gm:
-            continue  # no GameID → cannot build ID, skip
-
-        season_id = sm.group(1) if sm else season_year
-        league_id = lm.group(1) if lm else "?"
-        group_id = gpm.group(1) if gpm else ""
-        game_id = f"{season_id}_{league_id}_{group_id}_{gm.group(1)}"
-
-        # Determine status and score from link text
-        score_m = re.search(r"(\d+)\s*:\s*(\d+)", link_text)
-        if score_m:
-            home_score = int(score_m.group(1))
-            away_score = int(score_m.group(2))
-            status = "played"
-        else:
-            home_score = away_score = None
-            status = "scheduled"
-
-        games.append({
-            "id": game_id,
-            "competition": competition,
-            "game_date": game_date,
-            "game_time": game_time,
-            "home_team": home_team,
-            "away_team": away_team,
-            "home_score": home_score,
-            "away_score": away_score,
-            "status": status,
-            "detail_url": detail_url,
-            "season": f"{season_id}/{int(season_id) + 1}",
-        })
+        game = _game_row(cells[4].find("a", href=True), season_year, competition,
+                         texts[1], home_team, away_team)
+        if game:
+            games.append(game)
 
     print(f"[Scraper] Parsed {len(games)} games")
+    return games
+
+
+# ---------------------------------------------------------------------------
+# League page: the full schedule of one competition
+# ---------------------------------------------------------------------------
+
+def league_url(detail_url: str) -> str | None:
+    """The league page a Game.aspx link belongs to; None if it is no such link."""
+    page, _, query = detail_url.partition("?")
+    if not page.endswith("/Game.aspx") or "LeagueID=" not in query:
+        return None
+    params = "&".join(p for p in query.split("&") if not p.startswith("GameID="))
+    return f"{page.removesuffix('Game.aspx')}League.aspx?{params}"
+
+
+def fetch_league_page(url: str) -> str | None:
+    """HTML of a league page, None on persistent failure."""
+    return _get_page(url)
+
+
+def parse_league_games(html: str, competition: str, season_year: str = SEASON_YEAR) -> list[dict]:
+    """Every game of a league page, other clubs' included, shaped like parse_games()."""
+    games = []
+    for table in BeautifulSoup(html, "lxml").find_all("table"):
+        rows = [row.find_all(["td", "th"]) for row in table.find_all("tr")]
+        if len(rows) < 2:
+            continue
+        head: list[str] = []
+        for cell in rows[0]:
+            head += [_clean(cell.get_text())] + [""] * (int(cell.get("colspan", 1)) - 1)
+        if not {"Beginn", "Heim", "Gast"} <= set(head):
+            continue
+        when, home, away = (head.index(name) for name in ("Beginn", "Heim", "Gast"))
+        for cells in rows[1:]:
+            if len(cells) != len(head):
+                continue  # month separators
+            link = next((a for c in cells if (a := c.find("a", href=re.compile("GameID=")))), None)
+            game = _game_row(link, season_year, competition, *(
+                _clean(cells[i].get_text()) for i in (when, home, away)))
+            if game:
+                games.append(game)
+    print(f"[Scraper] League page: {len(games)} games of {competition}")
     return games
 
 
@@ -215,8 +263,13 @@ def parse_games(html: str, season_year: str = SEASON_YEAR) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def fetch_game_detail(url: str) -> str | None:
+    """HTML of a Game.aspx page, None on persistent failure."""
+    return _get_page(url)
+
+
+def _get_page(url: str) -> str | None:
     """
-    GET a Game.aspx URL with the required Referer header.
+    GET a Game.aspx or League.aspx URL with the required Referer header.
     Retries up to RATE_LIMIT_RETRIES times on 'Rekordtempo' (anti-bot) responses.
     Returns HTML string or None on persistent failure.
     """

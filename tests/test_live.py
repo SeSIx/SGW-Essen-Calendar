@@ -36,3 +36,12 @@ def test_at_least_one_essen_team_is_present():
     games = scraper.parse_games(scraper.fetch_club_page(key), key)
     sides = " ".join(f"{g['home_team']} {g['away_team']}" for g in games).lower()
     assert "wasserball essen" in sides
+
+
+def test_a_league_page_has_every_game_the_club_page_lists_for_it():
+    key = config.season_keys()[-1]
+    ours = [g for g in scraper.parse_games(scraper.fetch_club_page(key), key) if config.CLUB.own_teams(g)]
+    url = scraper.league_url(ours[0]["detail_url"])
+    listed = {g["id"] for g in ours if scraper.league_url(g["detail_url"]) == url}
+    league = scraper.parse_league_games(scraper.fetch_league_page(url) or "", ours[0]["competition"], key)
+    assert listed <= {g["id"] for g in league}, "league page layout may have changed"

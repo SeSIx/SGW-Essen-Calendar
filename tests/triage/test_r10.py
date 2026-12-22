@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import combine  # noqa: E402
+import config  # noqa: E402
 import main  # noqa: E402
 import scraper  # noqa: E402
 
@@ -48,11 +49,15 @@ def test_withdrawn_dsv_fixture_is_not_kept_as_duplicate(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "__file__", str(tmp_path / "main.py"))
     monkeypatch.setattr(combine, "CUSTOM_EVENTS_JSON", tmp_path / "custom_events.json")
     monkeypatch.setattr(combine, "LEGACY_CUSTOM_EVENTS_DB", out / "custom_events.db")
+    monkeypatch.setattr(config, "REQUEST_DELAY", 0)
     monkeypatch.setattr(scraper, "fetch_club_page", lambda key: f"<club {key}>")
+    monkeypatch.setattr(scraper, "fetch_league_page", lambda url: f"<league {url}>")
 
     # Earlier run: the DSV listed the fixture under both ids.
     listing = {"games": [_game(52), _game(68)]}
     monkeypatch.setattr(scraper, "parse_games", lambda _html, _key: [dict(g) for g in listing["games"]])
+    monkeypatch.setattr(scraper, "parse_league_games",
+                        lambda _html, _competition, _key: [dict(g) for g in listing["games"]])
     main.cmd_scrape(["2026"], fetch_details=False, write_ics_files=True)
 
     # Current DSV state (inputs/dsv/club_2026.html): only GameID=52 on 23.01.27.

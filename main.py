@@ -35,8 +35,13 @@ def _is_joint(slug: str, season_key: str, game: dict) -> bool:
         for j in config.CLUB.joint_teams)
 
 
+def _league_of(game_id: str) -> str:
+    """Season, league and group of a game id."""
+    return game_id.rsplit("_", 1)[0]
+
+
 def _prune_withdrawn(conn: sqlite3.Connection, slug: str, bucket: list[dict],
-                     season_keys: list[str]) -> int:
+                     season_keys: list[str], unread: frozenset[str] = frozenset()) -> int:
     """Delete stored fixtures the DSV no longer lists for this team.
 
     Upserts alone keep a withdrawn or renumbered game forever, so it shows up
@@ -44,6 +49,7 @@ def _prune_withdrawn(conn: sqlite3.Connection, slug: str, bucket: list[dict],
     though: a season is only pruned when the fresh listing still has games for
     this team, and never when more than half of its stored games would go.
     Joint games come from another club's page, so they are judged separately.
+    Leagues in `unread` keep all their games: the club page alone is incomplete.
     """
     rows = conn.execute("SELECT id, competition, home_team, away_team FROM games")
     stored = [dict(zip(("id", "competition", "home_team", "away_team"), r, strict=True)) for r in rows]
@@ -57,7 +63,7 @@ def _prune_withdrawn(conn: sqlite3.Connection, slug: str, bucket: list[dict],
         if not fresh:
             continue
         season_ids = listed(stored)
-        stale = [i for i in season_ids if i not in fresh]
+        stale = [i for i in season_ids if i not in fresh and _league_of(i) not in unread]
         if not stale:
             continue
         if len(stale) * 2 > len(season_ids):
@@ -95,8 +101,40 @@ def cmd_summary() -> None:
     print()
 
 
-def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
-    """Fetch every season's club page and bucket our fixtures by team slug."""
+def _add_league_games(by_id: dict[str, dict]) -> frozenset[str]:
+    """Add our games that only the league pages have; return the leagues not read.
+
+    The club page leaves out the away games of teams called "Masters".
+    """
+    leagues: dict[str, tuple[str, str]] = {}
+    for game in by_id.values():
+        url = scraper.league_url(game.get("detail_url") or "")
+        if url and config.CLUB.own_teams(game):
+            leagues.setdefault(_league_of(game["id"]), (url, game["competition"]))
+
+    unread = set()
+    for league, (url, competition) in leagues.items():
+        time.sleep(config.REQUEST_DELAY)
+        try:
+            html = scraper.fetch_league_page(url)
+            listing = scraper.parse_league_games(html, competition, league.split("_")[0]) if html else []
+        except Exception as exc:
+            print(f"[Main] {competition}: {exc.__class__.__name__}: {exc}")
+            listing = []
+        ours = [g for g in listing if config.CLUB.own_teams(g)]
+        if not ours:
+            unread.add(league)
+            print(f"[Main] WARNING: league page of {competition} not read, away games may be missing")
+            continue
+        added = [g for g in ours if g["id"] not in by_id]
+        by_id.update((g["id"], g) for g in added)
+        if added:
+            print(f"[Main] {competition}: {len(added)} game(s) only on the league page")
+    return frozenset(unread)
+
+
+def _collect_games(season_keys: list[str]) -> tuple[dict[str, list[dict]], frozenset[str]]:
+    """Our fixtures by team slug, and the leagues whose own page could not be read."""
     by_id: dict[str, dict] = {}
     for key in season_keys:
         html = scraper.fetch_club_page(key)
@@ -104,6 +142,7 @@ def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
         print(f"[Main] Season {config.season_label(key)}: {len(games)} game(s)")
         for game in games:
             by_id[game["id"]] = game  # DSV ids are unique; later seasons win
+    unread = _add_league_games(by_id)
 
     buckets: dict[str, list[dict]] = {}
     for game in by_id.values():
@@ -111,7 +150,7 @@ def _collect_games(season_keys: list[str]) -> dict[str, list[dict]]:
         # game between two of our teams goes into both calendars.
         for slug, name in config.CLUB.own_teams(game).items():
             buckets.setdefault(slug, []).append({**game, "_essen_team_name": name})
-    return buckets
+    return buckets, unread
 
 
 def _add_joint_games(buckets: dict[str, list[dict]], season_keys: list[str]) -> None:
@@ -146,7 +185,7 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     today = date.today()
 
-    buckets = _collect_games(season_keys)
+    buckets, unread = _collect_games(season_keys)
     _add_joint_games(buckets, season_keys)
     print(f"[Main] Bucketed into {len(buckets)} team(s): {', '.join(sorted(buckets))}")
 
@@ -158,7 +197,7 @@ def cmd_scrape(season_keys: list[str], fetch_details: bool, write_ics_files: boo
             conns[slug] = conn
             for game in bucket:
                 db.upsert_game(conn, _clean_game_dict(game))
-            _prune_withdrawn(conn, slug, bucket, season_keys)
+            _prune_withdrawn(conn, slug, bucket, season_keys, unread)
             conn.commit()
             print(f"[Main] {slug}: upserted {len(bucket)} game(s)")
 
