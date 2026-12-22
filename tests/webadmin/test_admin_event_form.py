@@ -370,6 +370,16 @@ def test_conflict_page_blocks_saving_while_token_is_invalid(user_client, store, 
     assert re.search(r'<button type="submit" class="primary" disabled>', r.get_data(as_text=True))
 
 
+def test_conflict_page_blocks_deleting_while_token_is_invalid(user_client, store, monkeypatch):
+    path = f"/termin/{EVENT_TIMED['id']}/loeschen"
+    page = user_client.get(path)
+    store.save([{**EVENT_TIMED, "location": "Hauptbad"}, EVENT_MULTI], store.load().sha, "x", KAPITAEN)
+    monkeypatch.setattr(store, "last_author", lambda: setattr(store, "unauthorized", True))
+    r = submit(user_client, path, page, with_form=False)
+    assert r.status_code == 409
+    assert re.search(r'<button type="submit" class="danger" disabled>Trotzdem', r.get_data(as_text=True))
+
+
 def test_post_with_malformed_id_is_rejected(user_client, store):
     page = user_client.get("/termin/neu")
     assert submit(user_client, "/termin/a_b", page).status_code in (400, 404)
