@@ -35,7 +35,7 @@
 {% for month in months %}
 {% set show = month.visible(selected) %}
 <section data-month{% if not show %} hidden{% endif %}>
-<h2 class="month"><span>{{ month.label }}</span>{% if show and shown.first and not past %}<span class="today">{{ today_label }}</span>{% endif %}</h2>
+<h2 class="month"><span>{{ month.label }}</span>{% if not past and (show and shown.first or loop.first and not anything_shown) %}<span class="today">{{ today_label }}</span>{% endif %}</h2>
 {% if show %}{% set shown.first = false %}{% endif %}
 <ul class="items">
   {% for item in month.items %}

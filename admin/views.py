@@ -226,7 +226,8 @@ def _form(mode, data, event_id, rev, *, error=None, field_errors=None, notice=No
     return render_template(
         "event_form.html", mode=mode, data=data, event_id=event_id, rev=rev, error=error, notice=notice,
         field_errors=field_errors or {}, save_blocked=services().store.unauthorized,
-        pools=places.POOLS, maps_url=places.maps_url(data.location) if mode == "edit" and data.location else None,
+        pools=places.POOLS, maps_base=places.maps_url(""),
+        maps_url=places.maps_url(data.location) if data.location else None,
     ), status
 
 

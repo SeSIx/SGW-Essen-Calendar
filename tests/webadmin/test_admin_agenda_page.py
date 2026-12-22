@@ -194,3 +194,11 @@ def test_chip_state_is_exposed_without_button_semantics(user_client):
     assert chips == {slug: "chip-on" if slug == "damen" else "chip-off" for slug in chips} and len(chips) == 6
     assert re.search(r'<span id="chip-on" hidden>[^<]+</span>', body)
     assert re.search(r'<span id="chip-off" hidden>[^<]+</span>', body)
+
+
+def test_today_marker_waits_in_the_first_month_when_nothing_is_shown(user_client, fake_dir):
+    (fake_dir / "custom_events.json").write_text("[]", encoding="utf-8")
+    body = user_client.get("/?teams=").get_data(as_text=True)
+    months = re.findall(r"<section data-month( hidden)?>(.*?)</section>", body, re.S)
+    assert len(months) > 1 and all(hidden for hidden, _ in months)
+    assert ['class="today"' in inner for _, inner in months] == [True] + [False] * (len(months) - 1)

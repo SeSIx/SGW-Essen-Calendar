@@ -18,12 +18,21 @@ document.addEventListener("DOMContentLoaded", () => {
     allDay.addEventListener("change", sync);
     multiDay.addEventListener("change", sync);
     sync();
+
+    const place = form.querySelector("input[name=location]");
+    const map = form.querySelector("a[data-maps-base]");
+    place.addEventListener("input", () => {
+      const address = place.value.trim();
+      map.hidden = !address;
+      map.href = map.dataset.mapsBase + encodeURIComponent(address);
+    });
   }
 
   document.querySelectorAll("button[data-place]").forEach((button) => {
     button.addEventListener("click", () => {
       const input = button.closest("form").querySelector("input[name=location]");
       input.value = button.dataset.place;
+      input.dispatchEvent(new Event("input"));
       input.focus();
     });
   });
@@ -84,16 +93,21 @@ function initTeamFilter(nav) {
     history.replaceState(null, "", hrefFor(selected));
   };
 
+  let latest = null;
   const save = (selected) => {
+    // An aborted request can no longer set the cookie, so a late answer cannot undo a newer choice.
+    latest?.abort();
+    const request = latest = new AbortController();
     const body = new URLSearchParams({
       teams: slugs.filter((s) => selected.has(s)).join(","),
       csrf_token: nav.dataset.csrf,
     });
     // The view is already updated and the URL carries the choice; only warn that it was not remembered.
     const warn = document.querySelector("[data-save-failed]");
-    const failed = (bad) => { if (warn) warn.hidden = !bad; };
-    fetch(nav.dataset.filterUrl, { method: "POST", body, credentials: "same-origin" })
-      .then((resp) => failed(!resp.ok), () => failed(true));
+    const failed = (bad) => { if (warn && request === latest) warn.hidden = !bad; };
+    // Only 204 means saved: with an expired session fetch follows the redirect to a 200 login page.
+    fetch(nav.dataset.filterUrl, { method: "POST", body, credentials: "same-origin", signal: request.signal })
+      .then((resp) => failed(resp.status !== 204), () => failed(true));
   };
 
   chipEls.forEach((chip) => {

@@ -45,7 +45,7 @@
   </datalist>
   <div class="places">
     {% for label, address in pools %}<button type="button" class="button secondary place" data-place="{{ address }}">{{ label }}</button>{% endfor %}
-    {% if maps_url %}<a class="button secondary" href="{{ maps_url }}" target="_blank" rel="noopener noreferrer">Karte öffnen</a>{% endif %}
+    <a class="button secondary" href="{{ maps_url or maps_base }}" data-maps-base="{{ maps_base }}" target="_blank" rel="noopener noreferrer"{% if not maps_url %} hidden{% endif %}>Karte öffnen</a>
   </div>
   <label>Beschreibung
     <textarea name="description" maxlength="2000">{{ data.description }}</textarea>

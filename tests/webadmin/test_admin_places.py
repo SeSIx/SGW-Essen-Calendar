@@ -39,8 +39,14 @@ def test_form_has_quick_pick_buttons_and_datalist(user_client, path):
     assert [html.unescape(o) for o in options] == list(ADDRESSES.values())
 
 
-def test_no_maps_link_on_new_form(user_client):
-    assert "Karte öffnen" not in text(user_client.get("/termin/neu"))
+def maps_link(body):
+    return re.search(r"<a [^>]*>Karte öffnen</a>", body).group(0)
+
+
+def test_maps_link_is_hidden_without_a_location(user_client):
+    link = maps_link(text(user_client.get("/termin/neu")))
+    assert re.search(r"\shidden[\s>]", link)
+    assert html.unescape(re.search(r'data-maps-base="([^"]*)"', link).group(1)) == places.maps_url("")
 
 
 def test_edit_form_maps_link(user_client, fake_dir):
@@ -51,15 +57,16 @@ def test_edit_form_maps_link(user_client, fake_dir):
     link = re.search(r'<a [^>]*href="([^"]*)"[^>]*>Karte öffnen</a>', body)
     assert link
     assert html.unescape(link.group(1)) == places.maps_url(ev["location"])
-    tag = re.search(r'<a [^>]*>Karte öffnen</a>', body).group(0)
+    tag = maps_link(body)
+    assert not re.search(r"\shidden[\s>]", tag)
     assert 'target="_blank"' in tag and 'rel="noopener noreferrer"' in tag
 
 
-def test_edit_form_without_location_has_no_link(user_client, fake_dir):
+def test_edit_form_without_location_hides_the_link(user_client, fake_dir):
     import custom_events
     ev = {**EVENT_TIMED, "location": None}
     (fake_dir / "custom_events.json").write_text(custom_events.serialize([ev]), encoding="utf-8")
-    assert "Karte öffnen" not in text(user_client.get(f"/termin/{ev['id']}"))
+    assert re.search(r"\shidden[\s>]", maps_link(text(user_client.get(f"/termin/{ev['id']}"))))
 
 
 def test_game_page_maps_link(user_client):
