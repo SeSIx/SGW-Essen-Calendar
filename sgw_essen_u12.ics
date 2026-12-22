@@ -10,7 +10,7 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:2025_261_A_1@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen : Duisburger SV 1898 (U12 Ruhrgebietsliga - Gru
  ppe A)
 STATUS:CONFIRMED
@@ -26,7 +26,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2025_261_A_2@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen : WSG Oberhausen 97/27 (U12 Ruhrgebietsliga - G
  ruppe A)
 STATUS:CONFIRMED
@@ -43,7 +43,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2025_261_A_6@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen 5:6 Wassersportverein Schermbeck (U12 Ruhrgebie
  tsliga - Gruppe A)
 STATUS:CONFIRMED
@@ -60,7 +60,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2025_261_A_9@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:Wassersportverein Schermbeck 15:4 SG Wasserball Essen (U12 Ruhrgebi
  etsliga - Gruppe A)
 STATUS:CONFIRMED
@@ -77,7 +77,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2025_261_A_12@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:WSG Oberhausen 97/27 7:5 SG Wasserball Essen (U12 Ruhrgebietsliga -
   Gruppe A)
 STATUS:CONFIRMED
@@ -94,7 +94,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2025_261_A_20@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen 3:13 ASC Duisburg (U12 Ruhrgebietsliga - Gruppe
   A)
 STATUS:CONFIRMED
@@ -111,7 +111,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2026_261_A_1@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen : WSG Oberhausen 97/27 (U12 Ruhrgebietsliga - G
  ruppe A)
 STATUS:CONFIRMED
@@ -128,7 +128,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2026_261_A_2@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen : Duisburger SV 1898 (U12 Ruhrgebietsliga - Gru
  ppe A)
 STATUS:CONFIRMED
@@ -145,7 +145,7 @@ URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
 UID:2026_261_A_3@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:SG Wasserball Essen : Wassersportverein Schermbeck (U12 Ruhrgebiets
  liga - Gruppe A)
 STATUS:CONFIRMED
@@ -161,8 +161,87 @@ DESCRIPTION:Wettbewerb: U12 Ruhrgebietsliga - Gruppe A mixed\nErgebnis: gep
 URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 BEGIN:VEVENT
+UID:2026_200_B_1@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:WSG Oberhausen 97/27 : SC Aqua Köln (U12 NRW - Gruppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270116T150000Z
+DTEND:20270116T163000Z
+LOCATION:AquaPark Oberhausen\, Heinz-Schleußer-Str. 1\, 46047 Oberhausen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nSchied
+ srichter: Hümmelink\, Phil\nDetails: https://dsvdaten.dsv.de/Modules/WB/G
+ ame.aspx?Season=2026&LeagueID=200&Group=B&LeagueKind=V&GameID=1\nLive: htt
+ ps://lizenz.dsv.de/Live.aspx\nDSV-Portal: https://dsvdaten.dsv.de/Modules/
+ WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_16@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:Düsseldorfer SC 1898 : WSG Oberhausen 97/27 (U12 NRW - Gruppe B mi
+ xed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270123T144500Z
+DTEND:20270123T161500Z
+LOCATION:Rheinbad\, Europaplatz 1\, 40474 Düsseldorf
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nSchied
+ srichter: Pawelzik\, Bernd\nDetails: https://dsvdaten.dsv.de/Modules/WB/Ga
+ me.aspx?Season=2026&LeagueID=200&Group=B&LeagueKind=V&GameID=16\nLive: htt
+ ps://lizenz.dsv.de/Live.aspx\nDSV-Portal: https://dsvdaten.dsv.de/Modules/
+ WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_2@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:WSG Oberhausen 97/27 : Aachener SV 06 (U12 NRW - Gruppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270227T150000Z
+DTEND:20270227T163000Z
+LOCATION:AquaPark Oberhausen\, Heinz-Schleußer-Str. 1\, 46047 Oberhausen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=2\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-P
+ ortal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_28@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:SC Aqua Köln : WSG Oberhausen 97/27 (U12 NRW - Gruppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270313T150000Z
+DTEND:20270313T163000Z
+LOCATION:Kartäuserwallbad\, Kartäuserwall 40\, 50676 Köln
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=28\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-
+ Portal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_13@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:SGW Rhenania/BW Poseidon Köln : WSG Oberhausen 97/27 (U12 NRW - Gr
+ uppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270409T160000Z
+DTEND:20270409T173000Z
+LOCATION:Kartäuserwallbad\, Kartäuserwall 40\, 50676 Köln
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=13\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-
+ Portal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
 UID:2026_261_A_9@sgw-essen.local
-DTSTAMP:20261123T202207Z
+DTSTAMP:20261222T130728Z
 SUMMARY:ASC Duisburg : SG Wasserball Essen (U12 Ruhrgebietsliga - Gruppe A)
 STATUS:CONFIRMED
 TRANSP:OPAQUE
@@ -173,6 +252,85 @@ DESCRIPTION:Wettbewerb: U12 Ruhrgebietsliga - Gruppe A mixed\nErgebnis: gep
  lant\nDetails: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&Le
  agueID=261&Group=A&LeagueKind=E&GameID=9\nLive: https://lizenz.dsv.de/Live
  .aspx\nDSV-Portal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_23@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:Aachener SV 06 : WSG Oberhausen 97/27 (U12 NRW - Gruppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270425T151500Z
+DTEND:20270425T164500Z
+LOCATION:Schwimmhalle Ost\, St.-Josefs-Platz 8\, 52068 Aachen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=23\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-
+ Portal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_3@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:WSG Oberhausen 97/27 : Uerdinger Schwimmverein 08 II (U12 NRW - Gru
+ ppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270522T140000Z
+DTEND:20270522T153000Z
+LOCATION:AquaPark Oberhausen\, Heinz-Schleußer-Str. 1\, 46047 Oberhausen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=3\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-P
+ ortal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_4@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:WSG Oberhausen 97/27 : Düsseldorfer SC 1898 (U12 NRW - Gruppe B mi
+ xed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270605T140000Z
+DTEND:20270605T153000Z
+LOCATION:AquaPark Oberhausen\, Heinz-Schleußer-Str. 1\, 46047 Oberhausen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=4\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-P
+ ortal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_10@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:Uerdinger Schwimmverein 08 II : WSG Oberhausen 97/27 (U12 NRW - Gru
+ ppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270609T154500Z
+DTEND:20270609T171500Z
+LOCATION:Vereinsbad Uerdinger SV\, Am Waldsee 25\, 47829 Krefeld-Uerdingen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=10\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-
+ Portal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
+END:VEVENT
+BEGIN:VEVENT
+UID:2026_200_B_5@sgw-essen.local
+DTSTAMP:20261222T130728Z
+SUMMARY:WSG Oberhausen 97/27 : SGW Rhenania/BW Poseidon Köln (U12 NRW - Gr
+ uppe B mixed)
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+DTSTART:20270612T140000Z
+DTEND:20270612T153000Z
+LOCATION:AquaPark Oberhausen\, Heinz-Schleußer-Str. 1\, 46047 Oberhausen
+DESCRIPTION:Wettbewerb: U12 NRW - Gruppe B mixed\nErgebnis: geplant\nDetail
+ s: https://dsvdaten.dsv.de/Modules/WB/Game.aspx?Season=2026&LeagueID=200&G
+ roup=B&LeagueKind=V&GameID=5\nLive: https://lizenz.dsv.de/Live.aspx\nDSV-P
+ ortal: https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 URL:https://dsvdaten.dsv.de/Modules/WB/Index.aspx
 END:VEVENT
 END:VCALENDAR
