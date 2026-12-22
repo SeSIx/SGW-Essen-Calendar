@@ -9,8 +9,9 @@
 {% endif %}
 <nav class="chips" aria-label="Mannschaften" data-filter-url="{{ url_for('main.filter_teams') }}" data-csrf="{{ csrf_token() }}">
   {% for chip in chips %}
-    <a class="chip{% if chip.on %} on{% endif %}" data-team="{{ chip.slug }}" href="{{ chip.href }}" aria-pressed="{{ 'true' if chip.on else 'false' }}">{{ chip.label }}</a>
+    <a class="chip{% if chip.on %} on{% endif %}" data-team="{{ chip.slug }}" href="{{ chip.href }}" aria-describedby="{{ 'chip-on' if chip.on else 'chip-off' }}">{{ chip.label }}</a>
   {% endfor %}
+  <span id="chip-on" hidden>ausgewählt</span><span id="chip-off" hidden>nicht ausgewählt</span>
 </nav>
 <p class="error" role="status" data-save-failed hidden>Auswahl konnte nicht gespeichert werden</p>
 <p class="hint" data-no-teams{% if not no_teams %} hidden{% endif %}>Keine Mannschaft gewählt – nur Vereinstermine</p>

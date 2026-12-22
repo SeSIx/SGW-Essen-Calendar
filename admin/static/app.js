@@ -61,7 +61,7 @@ function initTeamFilter(nav) {
     chipEls.forEach((chip) => {
       const on = selected.has(chip.dataset.team);
       chip.classList.toggle("on", on);
-      chip.setAttribute("aria-pressed", String(on));
+      chip.setAttribute("aria-describedby", on ? "chip-on" : "chip-off");
       const toggled = new Set(selected);
       if (on) toggled.delete(chip.dataset.team); else toggled.add(chip.dataset.team);
       chip.setAttribute("href", hrefFor(toggled));

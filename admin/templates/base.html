@@ -16,7 +16,7 @@
     <a class="logo-tile" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="SGW Essen" width="46" height="46"></a>
     <div class="top-text">
       {% if g.user %}<small>Hallo {{ g.user.display_name }} 👋</small>{% else %}<small>SG Wasserball Essen</small>{% endif %}
-      <b>{% block heading %}Termine{% endblock %}</b>
+      <h1>{% block heading %}Termine{% endblock %}</h1>
     </div>
     {% if g.user %}
     <details class="menu">
