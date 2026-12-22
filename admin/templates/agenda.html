@@ -24,7 +24,7 @@
     {% if b.key %}<a class="item broken" href="{{ url_for('main.edit_event', event_id=b.key) }}">{% else %}<div class="item broken">{% endif %}
       <div class="what">
         <div class="t">{{ b.title }}</div>
-        <div class="s">fehlerhaft – {{ 'bitte korrigieren' if b.key else 'bitte Julius Bescheid geben' }}: {{ b.problem }}</div>
+        <div class="s">fehlerhaft – {{ 'bitte korrigieren' if b.key else 'bitte ' ~ club_app.contact ~ ' Bescheid geben' }}: {{ b.problem }}</div>
       </div>
     {% if b.key %}</a>{% else %}</div>{% endif %}
   </li>
@@ -39,7 +39,7 @@
 {% if show %}{% set shown.first = false %}{% endif %}
 <ul class="items">
   {% for item in month.items %}
-  <li{% if item.team %} data-team="{{ item.team }}"{% if item.team not in selected %} hidden{% endif %}{% endif %}>
+  <li{% if item.teams %} data-team="{{ item.teams | join(' ') }}"{% if not item.visible(selected) %} hidden{% endif %}{% endif %}>
     <a class="item {{ item.kind }}" href="{{ url_for('main.edit_event', event_id=item.key) if item.kind == 'event' else url_for('main.game', uid=item.key) }}">
       <div class="day"><i>{{ item.day_label }}</i><b{% if '–' in item.date_label %} class="span"{% endif %}>{{ item.date_label }}</b></div>
       <div class="what"><div class="t">{{ item.title }}</div><div class="s">{{ item.detail }}</div></div>

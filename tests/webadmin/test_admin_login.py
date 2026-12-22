@@ -19,7 +19,7 @@ def invite_link(app, login="trainer", name="Trainer"):
     svc = app.extensions["sgw"]
     conn = db.connect(svc.settings.db_path)
     try:
-        auth.create_user(conn, login, name, svc.now())
+        auth.create_user(conn, login, name, svc.now(), 3)
         return "/einladung/" + auth.issue_token(conn, login, "invite", svc.now())
     finally:
         conn.close()

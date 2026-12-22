@@ -8,7 +8,7 @@ import custom_events
 from admin import changes
 from admin.fake_store import FakeGitHubStore
 from admin.github_store import Author, Conflict, Snapshot
-from webadmin.testdata import EVENT_MULTI, EVENT_TIMED
+from webadmin.testdata import EVENT_MULTI, EVENT_TIMED, STYLE
 
 BROKEN = {"id": "kaputt-1", "title": "", "start_date": "2026-13-01"}
 
@@ -118,14 +118,14 @@ def test_message_and_author():
 
 
 def test_author_for_unmapped_login_cannot_match_a_github_account():
-    author = changes.author_for("trainer", "Trainer")
+    author = changes.author_for("trainer", "Trainer", STYLE)
     assert author == Author("Trainer (SGW-Admin)", "admin+trainer@sgw-essen.local")
-    assert changes.author_for("trainer", "Trainer", {"julius": ("J", "j@x.de")}) == author
+    assert changes.author_for("trainer", "Trainer", STYLE, {"julius": ("J", "j@x.de")}) == author
 
 
 def test_author_for_mapped_login_uses_the_exact_identity():
     mapping = {"julius": ("Julius Gerecke", "76214201+SeSIx@users.noreply.github.com")}
-    assert changes.author_for("julius", "Julius", mapping) == Author(
+    assert changes.author_for("julius", "Julius", STYLE, mapping) == Author(
         "Julius Gerecke", "76214201+SeSIx@users.noreply.github.com")
 
 
@@ -154,18 +154,18 @@ def test_commit_without_change_does_not_write(fake_dir):
 def test_shown_author_is_the_app_display_name():
     mapping = {"julius": ("Julius Gerecke", "j@x.de")}
     names = {"julius": "Julius", "trainer": "MaxK"}.get
-    assert changes.shown_author(changes.author_for("trainer", "MaxK"), mapping, names) == "MaxK"
-    assert changes.shown_author(changes.author_for("julius", "Julius", mapping), mapping, names) == "Julius"
-    assert changes.shown_author(Author("Julius Gerecke", "j@x.de"), mapping, {}.get) == "Julius Gerecke"
+    assert changes.shown_author(changes.author_for("trainer", "MaxK", STYLE), STYLE, mapping, names) == "MaxK"
+    assert changes.shown_author(changes.author_for("julius", "Julius", STYLE, mapping), STYLE, mapping, names) == "Julius"
+    assert changes.shown_author(Author("Julius Gerecke", "j@x.de"), STYLE, mapping, {}.get) == "Julius Gerecke"
 
 
 @pytest.mark.parametrize("name", ["Fremder", "Julius Gerecke", "Fremder (SGW-Admin)"])
 def test_shown_author_keeps_foreign_names(name):
     mapping = {"julius": ("Julius Gerecke", "j@x.de")}
-    assert changes.shown_author(Author(name, "fremd@x.de"), mapping, {"julius": "Julius"}.get) == name
+    assert changes.shown_author(Author(name, "fremd@x.de"), STYLE, mapping, {"julius": "Julius"}.get) == name
 
 
 def test_shown_author_tells_two_mapped_logins_with_one_name_apart():
     mapping = {"eins": ("Max", "eins@x.de"), "zwei": ("Max", "zwei@x.de")}
     names = {"eins": "Max E.", "zwei": "Max Z."}.get
-    assert changes.shown_author(Author("Max", "zwei@x.de"), mapping, names) == "Max Z."
+    assert changes.shown_author(Author("Max", "zwei@x.de"), STYLE, mapping, names) == "Max Z."

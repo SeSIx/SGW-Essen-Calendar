@@ -17,6 +17,9 @@ _DOMAIN = re.compile(r"[a-z0-9.-]+")
 # File names of the calendars that are not a team's.
 _RESERVED = ("termine", "vereinstermine")
 _SEASON = re.compile(r"20[0-9]{2}")
+_HOST = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
+_REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
+_COLOR = re.compile(r"#[0-9a-f]{6}")
 _CONDITIONS = ("competition_prefix", "competition_contains", "name_suffix", "name_contains")
 _KNOWN = {
     "club": {"name", "short_name", "dsv_id", "match"},
@@ -25,6 +28,7 @@ _KNOWN = {
                  "club_dates_name", "club_dates_description"},
     "teams": {"default", "fallback", "list", "rules", "joint"},
     "stats": {"players"},
+    "app": {"host", "repo", "title", "contact", "author_suffix", "max_users", "pools", "colors"},
 }
 
 
@@ -72,6 +76,31 @@ class JointTeam:
             return None
         names = (row.get(side) or "" for side in ("home_team", "away_team"))
         return next((name for name in names if self.match in name.lower()), None)
+
+
+@dataclass(frozen=True)
+class Colors:
+    """Colours of the admin app; the defaults suit any club."""
+
+    header: str = "#111111"
+    accent: str = "#111111"  # buttons, links, chosen teams
+    highlight: str = "#111111"  # "today" and the round + button
+    highlight_text: str = "#ffffff"
+    plus: str = "#ffffff"  # the + on that button
+
+
+@dataclass(frozen=True)
+class App:
+    """The club's admin app."""
+
+    host: str
+    repo: str
+    title: str
+    contact: str  # who sends new links and renews the GitHub access
+    author_suffix: str
+    max_users: int = 3
+    pools: tuple[tuple[str, str], ...] = ()  # (short label, address)
+    colors: Colors = Colors()
 
 
 @dataclass(frozen=True)
@@ -224,15 +253,54 @@ def _joint_teams(read: _Reader) -> tuple[JointTeam, ...]:
     return tuple(joint)
 
 
-def load(path: Path) -> Club:
+def _open(path: Path) -> _Reader:
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        return _Reader(path, tomllib.loads(path.read_text(encoding="utf-8")))
     except (OSError, UnicodeDecodeError) as exc:
         raise ClubError(f"{path}: cannot be read ({exc.__class__.__name__})") from exc
     except tomllib.TOMLDecodeError as exc:
         raise ClubError(f"{path}: is not valid TOML ({exc})") from exc
 
-    read = _Reader(path, data)
+
+def load_app(path: Path) -> App:
+    """The [app] section. Kept out of load(): a mistake here must not stop the calendars."""
+    read = _open(path)
+    section = read.section("app")
+
+    max_users = section.get("max_users", App.max_users)
+    if not isinstance(max_users, int) or isinstance(max_users, bool) or max_users < 1:
+        raise read.fail("app.max_users", "must be a positive number")
+
+    pools = []
+    for raw in read.tables("app", "pools") if "pools" in section else []:
+        pool = (raw.get("label"), raw.get("address"))
+        if not all(isinstance(v, str) and v.strip() for v in pool):
+            raise read.fail("app.pools", f"needs a label and an address in {raw}")
+        pools.append(pool)
+
+    colors = section.get("colors", {})
+    if not isinstance(colors, dict):
+        raise read.fail("app.colors", "is not a section")
+    for key, value in colors.items():
+        if key not in Colors.__dataclass_fields__:
+            print(f"[Club] WARNING: {path.name}: ignoring unknown app.colors.{key}")
+        elif not isinstance(value, str) or not _COLOR.fullmatch(value):
+            raise read.fail(f"app.colors.{key}", "must look like #0c1f52")
+
+    return App(
+        host=read.text("app", "host", _HOST),
+        repo=read.text("app", "repo", _REPO),
+        title=read.text("app", "title"),
+        contact=read.text("app", "contact"),
+        author_suffix=read.text("app", "author_suffix"),
+        max_users=max_users,
+        pools=tuple(pools),
+        colors=Colors(**{k: v for k, v in colors.items() if k in Colors.__dataclass_fields__}),
+    )
+
+
+def load(path: Path) -> Club:
+    read = _open(path)
     match = read.text("club", "match")
     if match != match.lower():
         raise read.fail("club.match", "must be lower case")

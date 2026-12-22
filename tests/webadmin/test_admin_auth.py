@@ -19,7 +19,7 @@ def conn(tmp_path):
 
 
 def _account(conn, login="trainer", name="Trainer", password=PW, now=NOW):
-    auth.create_user(conn, login, name, now)
+    auth.create_user(conn, login, name, now, 3)
     raw = auth.issue_token(conn, login, "invite", now)
     return auth.redeem_token(conn, raw, password, now)
 
@@ -65,21 +65,21 @@ def test_good_password_passes():
 
 def test_login_rules_and_user_limit(conn):
     with pytest.raises(auth.AuthError, match="Login"):
-        auth.create_user(conn, "Trainer!", "Trainer", NOW)
+        auth.create_user(conn, "Trainer!", "Trainer", NOW, 3)
     for login in ("a1", "b2", "c3"):
-        auth.create_user(conn, login, login.upper(), NOW)
+        auth.create_user(conn, login, login.upper(), NOW, 3)
     with pytest.raises(auth.AuthError, match="bereits 3 Konten"):
-        auth.create_user(conn, "d4", "D4", NOW)
+        auth.create_user(conn, "d4", "D4", NOW, 3)
 
 
 def test_duplicate_login_is_refused(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     with pytest.raises(auth.AuthError, match="existiert bereits"):
-        auth.create_user(conn, "trainer", "Trainer", NOW)
+        auth.create_user(conn, "trainer", "Trainer", NOW, 3)
 
 
 def test_tokens_are_stored_hashed_and_single_use(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     raw = auth.issue_token(conn, "trainer", "invite", NOW)
     stored = conn.execute("SELECT token_hash FROM tokens").fetchone()[0]
     assert stored == auth.sha256(raw) and raw not in stored
@@ -91,7 +91,7 @@ def test_tokens_are_stored_hashed_and_single_use(conn):
 
 
 def test_token_expires_after_48_hours(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     raw = auth.issue_token(conn, "trainer", "invite", NOW)
     assert auth.peek_token(conn, raw, NOW + auth.TOKEN_TTL) is None
     with pytest.raises(auth.InvalidLink):
@@ -99,7 +99,7 @@ def test_token_expires_after_48_hours(conn):
 
 
 def test_rejected_password_keeps_the_link_usable(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     raw = auth.issue_token(conn, "trainer", "invite", NOW)
     with pytest.raises(auth.PasswordRejected, match="Mindestens"):
         auth.redeem_token(conn, raw, "kurz", NOW)
@@ -107,7 +107,7 @@ def test_rejected_password_keeps_the_link_usable(conn):
 
 
 def test_new_link_replaces_old_one(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     first = auth.issue_token(conn, "trainer", "invite", NOW)
     second = auth.issue_token(conn, "trainer", "invite", NOW)
     assert auth.peek_token(conn, first, NOW) is None
@@ -211,7 +211,7 @@ def test_logout_and_logout_all(conn):
 
 def test_list_users(conn):
     _account(conn)
-    auth.create_user(conn, "kapitaen", "Kapitän", NOW)
+    auth.create_user(conn, "kapitaen", "Kapitän", NOW, 3)
     rows = {r["login"]: r for r in auth.list_users(conn, NOW)}
     assert rows["trainer"]["has_password"] == 1 and rows["trainer"]["sessions"] == 1
     assert rows["kapitaen"]["has_password"] == 0
@@ -248,7 +248,7 @@ def test_failing_rollback_does_not_hide_the_original_error(conn):
 
 
 def test_unknown_token_purpose_is_refused(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     with pytest.raises(auth.AuthError, match="Linktyp"):
         auth.issue_token(conn, "trainer", "hack", NOW)
 
@@ -256,16 +256,16 @@ def test_unknown_token_purpose_is_refused(conn):
 @pytest.mark.parametrize("name", ["Tr‮ainer", "A\x7fB", "A B"])
 def test_display_name_rejects_control_and_format_characters(conn, name):
     with pytest.raises(auth.AuthError, match="Anzeigename"):
-        auth.create_user(conn, "trainer", name, NOW)
+        auth.create_user(conn, "trainer", name, NOW, 3)
 
 
 def test_login_may_not_start_with_a_hyphen(conn):
     with pytest.raises(auth.AuthError, match="Login"):
-        auth.create_user(conn, "-x", "Trainer", NOW)
+        auth.create_user(conn, "-x", "Trainer", NOW, 3)
 
 
 def test_invited_but_unredeemed_account_gets_generic_error(conn):
-    auth.create_user(conn, "trainer", "Trainer", NOW)
+    auth.create_user(conn, "trainer", "Trainer", NOW, 3)
     auth.issue_token(conn, "trainer", "invite", NOW)
     assert auth.login(conn, "trainer", PW, "1.1.1.1", NOW).error == auth.GENERIC_LOGIN_ERROR
 
@@ -281,7 +281,7 @@ def test_reset_link_sets_new_password_and_old_one_stops_working(conn):
 
 def test_expired_sessions_and_old_attempts_are_cleaned_up(conn):
     _account(conn)
-    auth.create_user(conn, "kapitaen", "Kapitän", NOW)
+    auth.create_user(conn, "kapitaen", "Kapitän", NOW, 3)
     auth.login(conn, "kapitaen", "falsch", "5.5.5.5", NOW)
     auth.login(conn, "kapitaen", "falsch", "6.6.6.6", NOW + auth.SESSION_TTL)
     assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0

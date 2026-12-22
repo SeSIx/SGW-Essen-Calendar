@@ -1,0 +1,8 @@
+# Added by run.sh when another club's folder is given: the production setup of such a club.
+services:
+  sgw-admin:
+    environment:
+      SGW_ADMIN_CLUB_DIR: /club
+    volumes:
+      - ${SGW_E2E_CLUB_DIR:?}/club.toml:/club/club.toml:ro
+      - ${SGW_E2E_CLUB_DIR:?}/branding:/club/branding:ro

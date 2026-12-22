@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c1f52">
-  <title>{% block title %}SGW Termine{% endblock %}</title>
+  <meta name="theme-color" content="{{ club_app.colors.header }}">
+  <title>{% block title %}{{ club_app.title }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='club.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
@@ -13,9 +14,9 @@
 </head>
 <body>
   <header class="top">
-    <a class="logo-tile" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="SGW Essen" width="46" height="46"></a>
+    <a class="logo-tile" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="{{ club.short_name }}" width="46" height="46"></a>
     <div class="top-text">
-      {% if g.user %}<small>Hallo {{ g.user.display_name }} 👋</small>{% else %}<small>SG Wasserball Essen</small>{% endif %}
+      {% if g.user %}<small>Hallo {{ g.user.display_name }} 👋</small>{% else %}<small>{{ club.name }}</small>{% endif %}
       <h1>{% block heading %}Termine{% endblock %}</h1>
     </div>
     {% if g.user %}

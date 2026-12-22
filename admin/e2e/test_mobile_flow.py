@@ -3,8 +3,10 @@
 import json
 import os
 import re
+import tomllib
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
@@ -13,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = "http://localhost:8099"
 SHOTS = Path(os.environ.get("SGW_E2E_SHOTS", "admin/e2e/screenshots"))
 FAKE = Path(os.environ.get("SGW_E2E_FAKE_DIR", "/nonexistent"))
+CLUB = tomllib.loads((Path(os.environ.get("SGW_E2E_CLUB_DIR", ".")) / "club.toml").read_text(encoding="utf-8"))
 TITLE = "E2E Trainingslager"
 PASSWORD = "E2E-Wasserball-Essen-2026"
 # The start screen lists only what has not ended yet, so fixed dates would expire.
@@ -61,6 +64,10 @@ def test_full_flow(page):
     assert invite.startswith(BASE + "/einladung/")
 
     page.goto(invite)
+    expect(page).to_have_title(f"Passwort wählen · {CLUB['app']['title']}")
+    assert page.evaluate("getComputedStyle(document.querySelector('header')).backgroundColor") == "rgb({}, {}, {})".format(
+        *bytes.fromhex(CLUB["app"]["colors"]["header"][1:]))
+    assert page.evaluate("document.querySelector('.logo-tile img').naturalWidth") == 256
     expect(page.get_by_text("Hallo Julius, wähle dein Passwort")).to_be_visible()
     shot(page, "01-einladung")
     page.fill("input[name=password]", PASSWORD)
@@ -168,23 +175,20 @@ def test_timed_multi_day_event_asks_for_an_end_time(page):
 def test_pool_quick_picks_and_map_link(page):
     page.goto(BASE + "/termin/neu")
     expect(page.get_by_role("link", name="Karte öffnen")).to_have_count(0)
-    page.get_by_role("button", name="Thurmfeld").click()
-    expect(page.locator("input[name=location]")).to_have_value(
-        "Sportbad Thurmfeld, Reckhammerweg 84, 45141 Essen")
-    page.get_by_role("button", name="Hesse").click()
-    expect(page.locator("input[name=location]")).to_have_value(
-        'Freibad Dellwig "Hesse", Scheppmannskamp 6, 45357 Essen')
     form_link = page.get_by_role("link", name="Karte öffnen")
-    expect(form_link).to_have_attribute("href", re.compile("query=Freibad%20Dellwig"))
+    for pool in CLUB["app"]["pools"]:
+        button = page.get_by_role("button", name=pool["label"])
+        button.click()
+        expect(page.locator("input[name=location]")).to_have_value(pool["address"])
+        expect(form_link).to_have_attribute("href", re.compile("query=" + quote(pool["address"].split(",")[0])))
+        assert button.bounding_box()["height"] >= 44
     page.fill("input[name=location]", "Halle 1")
     expect(form_link).to_have_attribute("href", re.compile("query=Halle%201$"))
     page.fill("input[name=location]", "")
     expect(form_link).to_have_count(0)
-    box = page.get_by_role("button", name="LZ Rüttenscheid").bounding_box()
-    assert box["height"] >= 44
     shot(page, "10-orte")
 
-    page.goto(BASE + "/?teams=herren_1,herren_2,damen,u16,u14,u12")
+    page.goto(BASE + "/?teams=" + ",".join(team["slug"] for team in CLUB["teams"]["list"]))
     page.locator("li[data-team]:visible a.item.game").first.click()
     link = page.get_by_role("link", name="Karte öffnen")
     expect(link).to_have_attribute("target", "_blank")

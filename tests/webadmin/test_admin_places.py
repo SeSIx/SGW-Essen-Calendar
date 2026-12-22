@@ -19,8 +19,8 @@ def text(resp):
     return resp.get_data(as_text=True)
 
 
-def test_place_constants():
-    assert dict(places.POOLS) == ADDRESSES
+def test_pools_come_from_the_club(settings):
+    assert dict(settings.app.pools) == ADDRESSES
 
 
 def test_maps_url_escapes_everything():

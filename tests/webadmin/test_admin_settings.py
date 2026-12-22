@@ -2,7 +2,8 @@
 
 import pytest
 
-from admin.settings import PRODUCTION_HOST, from_env
+from admin.settings import from_env
+from webadmin.testdata import HOST
 
 KEY = "abcdefghijklmnopqrstuvwxyz0123456789ABCD"
 GOOD = {"SECRET_KEY": KEY, "GITHUB_TOKEN": "tok"}
@@ -12,7 +13,7 @@ FAKE = {"SGW_ADMIN_FAKE_GITHUB": "1", "SGW_ADMIN_FAKE_DIR": "/fake"}
 def test_production_defaults():
     s = from_env(GOOD)
     assert (s.env, s.host, s.scheme, s.db_path, s.repo, s.branch, s.fake_github_dir) == (
-        "production", PRODUCTION_HOST, "https", "/data/sgw-admin.db", "SeSIx/SGW-Essen-Calendar", "main", None)
+        "production", HOST, "https", "/data/sgw-admin.db", "SeSIx/SGW-Essen-Calendar", "main", None)
     assert s.origin == "https://sgw-admin.srv1136792.hstgr.cloud"
 
 

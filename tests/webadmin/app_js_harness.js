@@ -85,6 +85,13 @@ const scenarios = {
     click(page.chips[0]);
     return page.chips.map((chip) => chip.attributes);
   },
+  async internalGame() {
+    const chips = ["herren_1", "masters"].map((team) => new FakeElement({ dataset: { team }, classes: ["on"] }));
+    const game = new FakeElement({ dataset: { team: "herren_1 masters" } });
+    const nav = new FakeElement({ dataset: { filterUrl: "/filter", csrf: "t" }, found: { "a.chip[data-team]": chips } });
+    load({ "nav.chips[data-filter-url]": nav, "li[data-team]": game }, () => new Promise(() => {}));
+    return chips.map((chip) => { click(chip); return game.hidden; });
+  },
   async mapsLink() {
     const input = new FakeElement({ value: "" });
     const link = new FakeElement({ hidden: true, dataset: { mapsBase: "https://maps.example/?query=" } });

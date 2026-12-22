@@ -42,3 +42,22 @@ rules = [
   { team = "herren_2", name_suffix = " II" },
   { team = "damen", competition_contains = "weiblich" },
 ]
+
+# The admin app. Logo and icons are in branding/.
+[app]
+host = "wsgo-admin.srv1136792.hstgr.cloud"
+repo = "SeSIx/WSG-Oberhausen-Calendar"
+title = "WSGO Termine"
+contact = "Julius"
+author_suffix = "WSGO-Admin"
+max_users = 5
+pools = [
+  { label = "AquaPark", address = "AquaPark Oberhausen, Heinz-Schleußer-Str. 1, 46047 Oberhausen" },
+]
+
+[app.colors]
+header = "#000000"
+accent = "#111111"
+highlight = "#111111"
+highlight_text = "#ffffff"
+plus = "#ffffff"

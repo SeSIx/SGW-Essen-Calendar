@@ -3,6 +3,11 @@
 Web-App, mit der die drei Admins die Vereinstermine in `custom_events.json` pflegen.
 Design: `docs/superpowers/specs/2026-10-09-sgw-admin-design.md` (nur lokal).
 
+Alles Vereinseigene steht in `club.toml` (Abschnitt `[app]`: Adresse, Repo, Titel, Farben, Bäder,
+Höchstzahl der Konten) und in `branding/` (Logo und Icons). Das Image enthält beides für Essen.
+Für einen anderen Verein bindet man dessen Ordner ein und setzt `SGW_ADMIN_CLUB_DIR` darauf, dazu
+`SGW_ADMIN_HOST`: Fehlt der Ordner, startet die App dann nicht, statt als Essen zu laufen.
+
 ## Einmalig einrichten
 
 ### 1. GitHub-Token (Julius)
@@ -79,6 +84,7 @@ export PATH=/root/sgw-calendar/.venv/bin:$PATH
 pip install -r requirements-dev.txt
 pytest tests/webadmin && ruff check .
 admin/e2e/run.sh          # Handy-Browser gegen den Container; Screenshots in admin/e2e/screenshots/
+admin/e2e/run.sh <ordner> # dasselbe mit dem Kalender-Repo eines anderen Vereins
 ```
 
 ## Token-Wächter & Backup

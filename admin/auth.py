@@ -25,7 +25,6 @@ LOCK_SECONDS = 15 * 60
 FAILURE_TTL = 24 * 3600
 IP_LIMIT = 20
 IP_WINDOW = 15 * 60
-MAX_USERS = 3
 PASSWORD_MIN = 12
 PASSWORD_MAX = 128
 LOGIN_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,31}")
@@ -104,7 +103,7 @@ def _verify(stored: str, password: str) -> bool:
         return False
 
 
-def create_user(conn: sqlite3.Connection, login: str, display_name: str, now: int) -> int:
+def create_user(conn: sqlite3.Connection, login: str, display_name: str, now: int, max_users: int) -> int:
     if not LOGIN_RE.fullmatch(login):
         raise AuthError("Login: 2–32 Zeichen, nur a–z, 0–9 und -")
     display_name = display_name.strip()
@@ -115,8 +114,8 @@ def create_user(conn: sqlite3.Connection, login: str, display_name: str, now: in
         (count,) = conn.execute("SELECT COUNT(*) FROM users").fetchone()
         if conn.execute("SELECT 1 FROM users WHERE login = ?", (login,)).fetchone():
             raise AuthError(f"Konto „{login}“ existiert bereits")
-        if count >= MAX_USERS:
-            raise AuthError(f"Es sind bereits {MAX_USERS} Konten angelegt")
+        if count >= max_users:
+            raise AuthError(f"Es sind bereits {max_users} Konten angelegt")
         cur = conn.execute(
             "INSERT INTO users (login, display_name, created_at) VALUES (?, ?, ?)",
             (login, display_name, now))

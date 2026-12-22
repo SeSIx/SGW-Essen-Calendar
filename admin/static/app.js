@@ -75,7 +75,10 @@ function initTeamFilter(nav) {
       if (on) toggled.delete(chip.dataset.team); else toggled.add(chip.dataset.team);
       chip.setAttribute("href", hrefFor(toggled));
     });
-    document.querySelectorAll("li[data-team]").forEach((li) => { li.hidden = !selected.has(li.dataset.team); });
+    // A game between two of the club's teams lists both.
+    document.querySelectorAll("li[data-team]").forEach((li) => {
+      li.hidden = !li.dataset.team.split(" ").some((slug) => selected.has(slug));
+    });
     const today = document.querySelector(".today");
     let first = true;
     document.querySelectorAll("section[data-month]").forEach((section) => {

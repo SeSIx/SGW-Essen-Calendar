@@ -33,7 +33,13 @@ def test_dockerfile_runs_as_non_root_and_ships_the_cli():
 
 def test_healthcheck_sends_the_production_host_and_proto():
     d = read("admin/Dockerfile")
-    assert "HEALTHCHECK" in d and "sgw-admin.srv1136792.hstgr.cloud" in d and "X-Forwarded-Proto" in d
+    assert "HEALTHCHECK" in d and "'Host': from_env().host" in d and "X-Forwarded-Proto" in d
+
+
+def test_the_image_ships_essens_club_and_everything_the_app_imports():
+    d, ignore = read("admin/Dockerfile"), read("admin/Dockerfile.dockerignore").splitlines()
+    assert "COPY club.py club.toml custom_events.py ./\nCOPY branding ./branding\n" in d
+    assert {"!club.py", "!club.toml", "!custom_events.py", "!branding/"} <= set(ignore)
 
 
 def test_secrets_never_reach_git_or_the_image():

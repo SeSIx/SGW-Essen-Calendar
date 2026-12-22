@@ -7,13 +7,13 @@
   {% if d.description %}<dt>Beschreibung</dt><dd>{{ d.description }}</dd>{% endif %}
 </dl>
 {% endmacro %}
-{% block title %}Inzwischen geändert · SGW Termine{% endblock %}
+{% block title %}Inzwischen geändert · {{ club_app.title }}{% endblock %}
 {% block heading %}Inzwischen geändert{% endblock %}
 {% block content %}
 <div class="card">
   <p class="error" role="alert">Dieser Termin wurde inzwischen von {{ who }} {{ 'geändert' if theirs else 'gelöscht' }}.</p>
 </div>
-{% if save_blocked %}<p class="error" role="alert">Speichern ist gesperrt, bis Julius den GitHub-Zugang erneuert hat.</p>{% endif %}
+{% if save_blocked %}<p class="error" role="alert">Speichern ist gesperrt, bis {{ club_app.contact }} den GitHub-Zugang erneuert hat.</p>{% endif %}
 <div class="compare">
   {% if theirs %}<div class="card"><h3>Aktueller Stand</h3>{{ facts(theirs) }}</div>{% endif %}
   {% if kind == 'edit' %}<div class="card"><h3>Deine Eingaben</h3>{{ facts(mine) }}</div>{% endif %}

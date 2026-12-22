@@ -136,10 +136,10 @@ def test_a_missing_file_is_refused(tmp_path):
 
 def test_unknown_keys_only_warn(tmp_path, capsys):
     """Code and an outside club.toml are updated at different times."""
-    path = _write(tmp_path, "[teams]", 'later = 1\n\n[app]\ntitle = "x"\n\n[teams]')
+    path = _write(tmp_path, "[teams]", 'later = 1\n\n[website]\ntitle = "x"\n\n[teams]')
     assert club.load(path) == club.load(ESSEN)
     out = capsys.readouterr().out
-    assert "calendar.later" in out and "app" in out
+    assert "calendar.later" in out and "website" in out
 
 
 @pytest.mark.parametrize(("old", "new", "key"), [
@@ -199,3 +199,43 @@ def test_essens_u12_plays_the_nrw_league_with_oberhausen(essen):
 def test_a_broken_joint_team_is_refused(tmp_path, old, new, message):
     with pytest.raises(club.ClubError, match=message):
         club.load(_with_joint(tmp_path, old, new))
+
+
+def test_app_section():
+    app = club.load_app(ESSEN)
+    assert (app.host, app.repo, app.title) == (
+        "sgw-admin.srv1136792.hstgr.cloud", "SeSIx/SGW-Essen-Calendar", "SGW Termine")
+    assert (app.max_users, len(app.pools), app.colors.header) == (3, 3, "#0c1f52")
+
+
+def _app_toml(tmp_path, old, new):
+    text = ESSEN.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    path = tmp_path / "club.toml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(("old", "new", "message"), [
+    ('host = "sgw-admin.srv1136792.hstgr.cloud"', "", "app.host"),
+    ('host = "sgw-admin.srv1136792.hstgr.cloud"', 'host = "https://x.de/"', "app.host"),
+    ('repo = "SeSIx/SGW-Essen-Calendar"', 'repo = "SGW-Essen-Calendar"', "app.repo"),
+    ('contact = "Julius"', 'contact = " "', "app.contact"),
+    ("max_users = 3", "max_users = 0", "app.max_users"),
+    ("max_users = 3", "max_users = true", "app.max_users"),
+    ('label = "Hesse", ', "", "app.pools"),
+    ('header = "#0c1f52"', 'header = "red; } body { display: none"', "app.colors.header"),
+])
+def test_a_broken_app_section_stops_the_app_but_not_the_calendars(tmp_path, old, new, message):
+    path = _app_toml(tmp_path, old, new)
+    with pytest.raises(club.ClubError, match=message):
+        club.load_app(path)
+    assert club.load(path).short_name == "SGW Essen"
+
+
+def test_app_defaults(tmp_path):
+    text = ESSEN.read_text(encoding="utf-8").split("max_users = 3")[0]
+    path = tmp_path / "club.toml"
+    path.write_text(text, encoding="utf-8")
+    app = club.load_app(path)
+    assert (app.max_users, app.pools, app.colors) == (3, (), club.Colors())

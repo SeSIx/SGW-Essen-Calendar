@@ -59,3 +59,27 @@ season = "2026"
 dsv_id = "6552"  # WSG Oberhausen, together with WSV Schermbeck
 match = "wsg oberhausen"
 competition_prefix = "U12 NRW"
+
+# The admin app. Logo and icons are in branding/.
+[app]
+host = "sgw-admin.srv1136792.hstgr.cloud"
+repo = "SeSIx/SGW-Essen-Calendar"
+title = "SGW Termine"
+# Sends new links and renews the GitHub access; named in the app's messages.
+contact = "Julius"
+# Commit authors are "<name> (<suffix>)", which no GitHub login can equal.
+author_suffix = "SGW-Admin"
+max_users = 3
+# Quick picks for the location.
+pools = [
+  { label = "Hesse", address = 'Freibad Dellwig "Hesse", Scheppmannskamp 6, 45357 Essen' },
+  { label = "Thurmfeld", address = "Sportbad Thurmfeld, Reckhammerweg 84, 45141 Essen" },
+  { label = "LZ Rüttenscheid", address = "Schwimmleistungszentrum Essen, von-Einem-Straße 77, 45130 Essen" },
+]
+
+[app.colors]
+header = "#0c1f52"
+accent = "#1d3fd0"
+highlight = "#f5c800"
+highlight_text = "#1a1a1a"
+plus = "#0c1f52"

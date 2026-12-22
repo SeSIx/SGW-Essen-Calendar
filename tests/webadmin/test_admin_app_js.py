@@ -37,6 +37,10 @@ def test_chip_state_follows_the_selection():
     assert states == ["chip-on", "chip-off"]
 
 
+def test_an_internal_game_stays_until_both_teams_are_off():
+    assert run("internalGame") == [False, True]
+
+
 def test_maps_link_follows_the_location_input():
     base = "https://maps.example/?query="
     picked, typed, emptied = run("mapsLink")

@@ -7,6 +7,7 @@ deletion) stops the save.
 
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 import custom_events
 from admin.github_store import Author, Conflict, Snapshot, Store
@@ -107,7 +108,15 @@ def message(display_name: str, title: str, verb: str) -> str:
     return f"{display_name}: „{' '.join(title.split())}“ {verb}"
 
 
-def author_for(login: str, display_name: str,
+@dataclass(frozen=True)
+class AuthorStyle:
+    """How a club's app signs the commits of accounts without a mapped identity."""
+
+    suffix: str
+    domain: str
+
+
+def author_for(login: str, display_name: str, style: AuthorStyle,
                mapping: Mapping[str, tuple[str, str]] | None = None) -> Author:
     """The mapped identity if there is one. Otherwise a name no GitHub login can equal.
 
@@ -116,18 +125,15 @@ def author_for(login: str, display_name: str,
     """
     if mapping and login in mapping:
         return Author(*mapping[login])
-    return Author(f"{display_name}{AUTHOR_SUFFIX}", f"admin+{login}@sgw-essen.local")
+    return Author(f"{display_name} ({style.suffix})", f"admin+{login}@{style.domain}")
 
 
-AUTHOR_SUFFIX = " (SGW-Admin)"
-
-
-def shown_author(author: Author, mapping: Mapping[str, tuple[str, str]],
+def shown_author(author: Author, style: AuthorStyle, mapping: Mapping[str, tuple[str, str]],
                  display_name_of: Callable[[str], str | None]) -> str:
     """The app display name for a stored commit author; foreign authors stay as they are."""
     for login, identity in mapping.items():
         if author == Author(*identity):
             return display_name_of(login) or author.name
-    login = author.email.removeprefix("admin+").removesuffix("@sgw-essen.local")
-    name = author.name.removesuffix(AUTHOR_SUFFIX)
-    return name if author == author_for(login, name) else author.name
+    login = author.email.removeprefix("admin+").removesuffix(f"@{style.domain}")
+    name = author.name.removesuffix(f" ({style.suffix})")
+    return name if author == author_for(login, name, style) else author.name

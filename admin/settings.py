@@ -8,11 +8,15 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
+import club as club_config
 from admin.auth import LOGIN_RE
 
 ENVIRONMENTS = ("production", "e2e", "test")
-PRODUCTION_HOST = "sgw-admin.srv1136792.hstgr.cloud"
+# Holds club.toml and branding/. The image ships Essen's; another club's container
+# mounts its own and points SGW_ADMIN_CLUB_DIR there.
+APP_ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,9 @@ class Settings:
     branch: str
     fake_github_dir: str | None
     git_authors: dict[str, tuple[str, str]] = field(default_factory=dict)  # login -> (name, email)
+    club_dir: Path = APP_ROOT
+    club: club_config.Club = field(default_factory=lambda: club_config.load(APP_ROOT / "club.toml"))
+    app: club_config.App = field(default_factory=lambda: club_config.load_app(APP_ROOT / "club.toml"))
 
     @property
     def origin(self) -> str:
@@ -63,14 +70,19 @@ def from_env(environ: Mapping[str, str] = os.environ) -> Settings:
         raise RuntimeError("SECRET_KEY fehlt oder ist kürzer als 32 Zeichen")
     if env == "production" and len(set(secret)) < 16:
         raise RuntimeError("SECRET_KEY hat zu wenig verschiedene Zeichen")
-    host = environ.get("SGW_ADMIN_HOST", PRODUCTION_HOST)
+    club_dir = Path(environ.get("SGW_ADMIN_CLUB_DIR") or APP_ROOT)
+    try:
+        club, app = club_config.load(club_dir / "club.toml"), club_config.load_app(club_dir / "club.toml")
+    except club_config.ClubError as exc:
+        raise RuntimeError(str(exc)) from exc
+    host = environ.get("SGW_ADMIN_HOST", app.host)
     scheme = environ.get("SGW_ADMIN_SCHEME", "https")
     fake = environ.get("SGW_ADMIN_FAKE_GITHUB") == "1"
     if env == "production":
         if fake:
             raise RuntimeError("SGW_ADMIN_FAKE_GITHUB ist in production verboten")
-        if host != PRODUCTION_HOST or scheme != "https":
-            raise RuntimeError(f"production läuft nur unter https://{PRODUCTION_HOST}")
+        if host != app.host or scheme != "https":
+            raise RuntimeError(f"production läuft nur unter https://{app.host}")
     fake_dir = None
     if fake:
         if host.split(":")[0] not in ("localhost", "127.0.0.1"):
@@ -85,7 +97,8 @@ def from_env(environ: Mapping[str, str] = os.environ) -> Settings:
         env=env, secret_key=secret, host=host, scheme=scheme,
         db_path=environ.get("SGW_ADMIN_DB", "/data/sgw-admin.db"),
         github_token=token,
-        repo=environ.get("SGW_ADMIN_REPO", "SeSIx/SGW-Essen-Calendar"),
+        repo=environ.get("SGW_ADMIN_REPO", app.repo),
         branch=environ.get("SGW_ADMIN_BRANCH", "main"),
         fake_github_dir=fake_dir,
-        git_authors=parse_git_authors(environ.get("SGW_ADMIN_GIT_AUTHORS", "")))
+        git_authors=parse_git_authors(environ.get("SGW_ADMIN_GIT_AUTHORS", "")),
+        club_dir=club_dir, club=club, app=app)

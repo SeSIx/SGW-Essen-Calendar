@@ -1,17 +1,19 @@
 """PWA manifest: one white splash, and a maskable icon that survives cropping."""
 
-import json
 import math
 import struct
 import zlib
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[2] / "admin" / "static"
+import pytest
+
+BRANDING = Path(__file__).resolve().parents[2] / "branding"
 WHITE = (255, 255, 255)
 
 
-def manifest():
-    return json.loads((STATIC / "manifest.webmanifest").read_text(encoding="utf-8"))
+@pytest.fixture
+def manifest(client):
+    return client.get("/static/manifest.webmanifest").get_json(force=True)
 
 
 def read_png(path):
@@ -56,19 +58,20 @@ def corners(rows):
     return [rows[0][0], rows[0][-1], rows[-1][0], rows[-1][-1]]
 
 
-def test_splash_background_matches_icon_tile():
-    data = manifest()
+def test_splash_background_matches_icon_tile(manifest):
+    data = manifest
+    assert data["name"] == data["short_name"] == "SGW Termine"
     assert data["background_color"] == "#ffffff"
     assert data["theme_color"] == "#0c1f52"
-    _, _, rows = read_png(STATIC / "icon-192.png")
+    _, _, rows = read_png(BRANDING / "icon-192.png")
     assert all(c == WHITE for c in corners(rows))
 
 
-def test_maskable_icon():
-    entries = [i for i in manifest()["icons"] if i.get("purpose") == "maskable"]
+def test_maskable_icon(manifest):
+    entries = [i for i in manifest["icons"] if i.get("purpose") == "maskable"]
     assert entries == [{"src": "/static/icon-maskable-512.png", "sizes": "512x512",
                         "type": "image/png", "purpose": "maskable"}]
-    w, h, rows = read_png(STATIC / "icon-maskable-512.png")
+    w, h, rows = read_png(BRANDING / "icon-maskable-512.png")
     assert (w, h) == (512, 512)
     assert all(c == WHITE for c in corners(rows))
     ink = [(x, y) for y, row in enumerate(rows) for x, px in enumerate(row) if px != WHITE]
@@ -77,6 +80,6 @@ def test_maskable_icon():
     assert max(math.hypot(x - center, y - center) for x, y in ink) <= radius
 
 
-def test_existing_icons_kept():
-    srcs = {i["src"] for i in manifest()["icons"]}
+def test_existing_icons_kept(manifest):
+    srcs = {i["src"] for i in manifest["icons"]}
     assert {"/static/icon-192.png", "/static/apple-touch-icon.png"} <= srcs

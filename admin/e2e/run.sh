@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Builds the image, starts it with the fake GitHub store on 127.0.0.1:8099,
 # and walks through the app with a phone-sized Chromium.
+# Usage: run.sh [folder of another club's calendar repository]
 set -euo pipefail
+club_dir="$(realpath "${1:-$(dirname "$0")/../..}")"
 cd "$(dirname "$0")/../.."
+export SGW_E2E_CLUB_DIR="$club_dir"
 
 fake_dir="$(mktemp -d)"
 export SGW_E2E_FAKE_DIR="$fake_dir"
-cp custom_events.json sgw_essen_*.ics "$fake_dir/"
+cp "$club_dir"/custom_events.json "$club_dir"/*.ics "$fake_dir/"
 chmod -R a+rwX "$fake_dir"
 
 compose=(docker compose -f admin/e2e/compose.e2e.yml)
+if [ "$club_dir" != "$PWD" ]; then
+  compose+=(-f admin/e2e/compose.club.yml)
+fi
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then

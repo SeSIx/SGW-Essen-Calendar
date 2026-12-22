@@ -21,7 +21,7 @@ def _fmt(ts: int | None) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="sgw-admin", description="Konten der SGW-Admin-App verwalten")
+    parser = argparse.ArgumentParser(prog="sgw-admin", description="Konten der Termin-App verwalten")
     sub = parser.add_subparsers(dest="cmd", required=True)
     invite = sub.add_parser("invite", help="Konto anlegen (falls neu) und Einladungslink ausgeben")
     invite.add_argument("login")
@@ -58,7 +58,7 @@ def _run(args: argparse.Namespace, settings: Settings, conn: sqlite3.Connection,
         if args.cmd == "invite" and auth.get_user(conn, args.login) is None:
             if not args.name:
                 raise auth.AuthError('Neues Konto: bitte --name "Anzeigename" angeben')
-            auth.create_user(conn, args.login, args.name, now)
+            auth.create_user(conn, args.login, args.name, now, settings.app.max_users)
         raw = auth.issue_token(conn, args.login, args.cmd, now)
         what = "Einladungslink" if args.cmd == "invite" else "Link zum Neusetzen des Passworts"
         print(f"{what} für {args.login} (48 h gültig, einmal nutzbar):", file=out)

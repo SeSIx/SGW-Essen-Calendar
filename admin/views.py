@@ -16,7 +16,10 @@ from admin.services import get_db, services
 bp = Blueprint("main", __name__)
 
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{20,100}")
-DEAD_LINK = "Dieser Link ist ungültig oder abgelaufen. Bitte Julius um einen neuen."
+
+
+def _contact() -> str:
+    return services().settings.app.contact
 
 
 def load_user() -> None:
@@ -48,16 +51,15 @@ NOTICES = {
 }
 TEAMS_COOKIE = "teams"
 WARN_BEFORE = timedelta(days=14)
-RED_BANNER = ("Zugang zu GitHub abgelaufen oder ungültig – Speichern ist gesperrt. "
-              "Bitte Julius Bescheid geben.")
 
 
 def _selected_teams() -> tuple[str, ...]:
+    club = services().settings.club
     for raw in (request.args.get("teams"), request.cookies.get(TEAMS_COOKIE)):
-        chosen = games.parse_selection(raw)
+        chosen = games.parse_selection(raw, club)
         if chosen is not None:
             return chosen
-    return games.DEFAULT_TEAMS
+    return club.default_teams
 
 
 def _remember_teams(resp, selected: tuple[str, ...]) -> None:
@@ -67,11 +69,12 @@ def _remember_teams(resp, selected: tuple[str, ...]) -> None:
 
 def _chips(selected: tuple[str, ...], past: bool) -> list[SimpleNamespace]:
     chips = []
-    for slug, label in games.TEAMS:
-        toggled = [s for s, _ in games.TEAMS if (s in selected) != (s == slug)]
+    teams = services().settings.club.visible_teams
+    for team in teams:
+        toggled = [t.slug for t in teams if (t.slug in selected) != (t is team)]
         extra = {"frueher": 1} if past else {}
         href = url_for("main.index", teams=",".join(toggled), **extra)
-        chips.append(SimpleNamespace(slug=slug, label=label, on=slug in selected, href=href))
+        chips.append(SimpleNamespace(slug=team.slug, label=team.label, on=team.slug in selected, href=href))
     return chips
 
 
@@ -81,13 +84,14 @@ def _banner():
         return {}
     store = services().store
     if store.unauthorized:
-        return {"banner": SimpleNamespace(level="red", text=RED_BANNER)}
+        return {"banner": SimpleNamespace(level="red", text=(
+            f"Zugang zu GitHub abgelaufen oder ungültig – Speichern ist gesperrt. Bitte {_contact()} Bescheid geben."))}
     expiry = store.token_expiry
     if expiry is not None and expiry - datetime.fromtimestamp(services().clock(), UTC) <= WARN_BEFORE:
         return {"banner": SimpleNamespace(
             level="yellow",
             text=f"Zugang zu GitHub läuft am {expiry.astimezone(games.BERLIN):%d.%m.%Y} ab – "
-                 "bitte Julius Bescheid geben.")}
+                 f"bitte {_contact()} Bescheid geben.")}
     return {}
 
 
@@ -105,7 +109,7 @@ def index():
     except StoreError as exc:
         problem = store_problem(exc)
     # Every team is rendered; the chips only hide items, so toggling needs no reload.
-    found, stale = svc.games.games(slug for slug, _ in games.TEAMS)
+    found, stale = svc.games.all_games()
     today = datetime.fromtimestamp(svc.clock(), games.BERLIN).date()
     months = agenda.build(events, found, today, past=past)
     resp = make_response(render_template(
@@ -123,7 +127,7 @@ def index():
 @login_required
 def filter_teams():
     """Background save of the chip selection (the page itself updates without a reload)."""
-    chosen = games.parse_selection(request.form.get("teams"))
+    chosen = games.parse_selection(request.form.get("teams"), services().settings.club)
     if chosen is None:
         abort(400)
     resp = make_response("", 204)
@@ -163,12 +167,17 @@ def login():
     return resp
 
 
+def _dead_link():
+    text = f"Dieser Link ist ungültig oder abgelaufen. Bitte {_contact()} um einen neuen."
+    return render_template("message.html", title="Link ungültig", text=text), 404
+
+
 @bp.route("/einladung/<token>", methods=["GET", "POST"])
 def invite(token):
     conn, now = get_db(), services().now()
     link = auth.peek_token(conn, token, now) if TOKEN_RE.fullmatch(token) else None
     if link is None:
-        return render_template("message.html", title="Link ungültig", text=DEAD_LINK), 404
+        return _dead_link()
     if request.method != "POST":  # GET and HEAD (link previews) never consume the link
         return render_template("invite.html", link=link, error=None)
     password = request.form.get("password", "")[:256]
@@ -180,7 +189,7 @@ def invite(token):
     except auth.PasswordRejected as exc:
         return render_template("invite.html", link=link, error=str(exc)), 400
     except auth.InvalidLink:
-        return render_template("message.html", title="Link ungültig", text=DEAD_LINK), 404
+        return _dead_link()
     resp = redirect(url_for("main.index"))
     security.set_session_cookie(resp, session)
     return resp
@@ -210,23 +219,28 @@ BUSY = "GitHub war gerade beschäftigt – bitte nochmal speichern."
 
 def store_problem(exc: StoreError) -> str:
     if isinstance(exc, Unauthorized):
-        return "Zugang zu GitHub abgelaufen oder ungültig – bitte Julius Bescheid geben."
+        return f"Zugang zu GitHub abgelaufen oder ungültig – bitte {_contact()} Bescheid geben."
     if isinstance(exc, RateLimited):
         return "Zu viele Anfragen, bitte kurz warten."
     if isinstance(exc, CorruptFile):
-        return "custom_events.json ist beschädigt – bitte Julius Bescheid geben."
+        return f"custom_events.json ist beschädigt – bitte {_contact()} Bescheid geben."
     return "GitHub gerade nicht erreichbar."
 
 
+def _author_style() -> changes.AuthorStyle:
+    settings = services().settings
+    return changes.AuthorStyle(settings.app.author_suffix, settings.club.uid_domain)
+
+
 def _author():
-    return changes.author_for(g.user.login, g.user.display_name, services().settings.git_authors)
+    return changes.author_for(g.user.login, g.user.display_name, _author_style(), services().settings.git_authors)
 
 
 def _form(mode, data, event_id, rev, *, error=None, field_errors=None, notice=None, status=200):
     return render_template(
         "event_form.html", mode=mode, data=data, event_id=event_id, rev=rev, error=error, notice=notice,
         field_errors=field_errors or {}, save_blocked=services().store.unauthorized,
-        pools=places.POOLS, maps_base=places.maps_url(""),
+        pools=services().settings.app.pools, maps_base=places.maps_url(""),
         maps_url=places.maps_url(data.location) if data.location else None,
     ), status
 
@@ -248,7 +262,7 @@ def _who() -> str:
     def display_name_of(login):
         row = auth.get_user(get_db(), login)
         return row["display_name"] if row else None
-    return changes.shown_author(author, services().settings.git_authors, display_name_of)
+    return changes.shown_author(author, _author_style(), services().settings.git_authors, display_name_of)
 
 
 def _conflict(kind, event_id, mine, current):

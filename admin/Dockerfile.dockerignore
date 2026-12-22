@@ -1,5 +1,8 @@
 **
+!club.py
+!club.toml
 !custom_events.py
+!branding/
 !admin/
 admin/.env*
 **/*.db

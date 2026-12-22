@@ -6,7 +6,13 @@ from zoneinfo import ZoneInfo
 
 from flask.testing import FlaskClient
 
-from admin import auth, db
+import club
+from admin import auth, db, games
+from admin.changes import AuthorStyle
+from admin.settings import APP_ROOT
+
+ESSEN = club.load(APP_ROOT / "club.toml")
+STYLE = AuthorStyle("SGW-Admin", ESSEN.uid_domain)
 
 EVENT_TIMED = {
     "id": "0b6f3f9e-8a8e-4a57-9a3c-1c2f5e8f0a11", "title": "Kampfrichter-Lehrgang",
@@ -44,6 +50,11 @@ def team_ics(games) -> str:
                   f"SUMMARY:{summary}", *when, "LOCATION:Sportbad Thurmfeld\\, Essen", "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
+
+
+def parse_team(text, slug):
+    """games.parse_ics for one of Essen's teams."""
+    return games.parse_ics(text, next(t for t in ESSEN.teams if t.slug == slug), ESSEN.uid_domain)
 
 
 HOST = "sgw-admin.srv1136792.hstgr.cloud"
@@ -87,7 +98,7 @@ def make_user(app, login="julius", name="Julius", password=PW) -> str:
     svc = app.extensions["sgw"]
     conn = db.connect(svc.settings.db_path)
     try:
-        auth.create_user(conn, login, name, svc.now())
+        auth.create_user(conn, login, name, svc.now(), svc.settings.app.max_users)
         return auth.redeem_token(conn, auth.issue_token(conn, login, "invite", svc.now()), password, svc.now())
     finally:
         conn.close()

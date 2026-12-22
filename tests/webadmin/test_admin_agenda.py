@@ -3,14 +3,14 @@
 from datetime import date
 
 import custom_events
-from admin import agenda, games
-from webadmin.testdata import EVENT_MULTI, EVENT_TIMED, TEAM_GAMES, team_ics
+from admin import agenda
+from webadmin.testdata import EVENT_MULTI, EVENT_TIMED, TEAM_GAMES, parse_team, team_ics
 
 TODAY = date(2026, 10, 9)
 
 
 def _games(team):
-    return games.parse_ics(team_ics(TEAM_GAMES[team]), team)
+    return parse_team(team_ics(TEAM_GAMES[team]), team)
 
 
 def test_labels_for_timed_multi_day_and_game():
