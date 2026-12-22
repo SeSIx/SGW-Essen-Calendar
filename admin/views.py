@@ -101,7 +101,7 @@ def index():
     try:
         snapshot = svc.store.load()
         events = snapshot.result.valid
-        broken = agenda.broken_items(snapshot.result.invalid)
+        broken = agenda.broken_items(snapshot.result)
     except StoreError as exc:
         problem = store_problem(exc)
     # Every team is rendered; the chips only hide items, so toggling needs no reload.

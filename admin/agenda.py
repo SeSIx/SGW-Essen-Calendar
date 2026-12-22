@@ -6,6 +6,7 @@ from datetime import date
 
 from admin.changes import EVENT_ID_RE
 from admin.games import Game
+from custom_events import ParseResult
 
 WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
 MONTHS = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
@@ -91,14 +92,20 @@ def build(events: Iterable[dict], games: Iterable[Game], today: date, past: bool
     return months
 
 
-def broken_items(invalid) -> list[Broken]:
+def broken_items(result: ParseResult) -> list[Broken]:
+    """The form opens the first entry with an id, so only that one gets a key."""
     out = []
-    for entry in invalid:
+    taken = {event["id"] for event in result.valid}
+    for entry in result.invalid:
         raw = entry.raw if isinstance(entry.raw, dict) else {}
         key = raw.get("id")
         title = raw.get("title")
+        if not isinstance(key, str) or not EVENT_ID_RE.fullmatch(key) or key in taken:
+            key = None
+        else:
+            taken.add(key)
         out.append(Broken(
-            key if isinstance(key, str) and EVENT_ID_RE.fullmatch(key) else None,
+            key,
             title.strip() if isinstance(title, str) and title.strip() else "(ohne Titel)",
             entry.error.message))
     return out

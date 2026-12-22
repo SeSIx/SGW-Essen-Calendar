@@ -107,9 +107,9 @@ def test_update_leaves_a_duplicate_of_the_id_alone():
     assert changes.update(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED), new) == [new, duplicate]
 
 
-def test_delete_leaves_a_duplicate_of_the_id_alone():
-    duplicate, s = _with_duplicate()
-    assert changes.delete(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED)) == [duplicate]
+def test_delete_does_not_promote_a_duplicate_of_the_id():
+    _, s = _with_duplicate()
+    assert changes.delete(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED)) == []
 
 
 def test_message_and_author():

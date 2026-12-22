@@ -61,7 +61,7 @@ def test_same_day_event_before_game_at_same_time():
 def test_broken_items():
     text = custom_events.serialize([{"id": "kaputt-1", "title": "Feier", "start_date": "2026-13-01"},
                                     {"title": ""}, "Unsinn"])
-    broken = agenda.broken_items(custom_events.parse(text).invalid)
+    broken = agenda.broken_items(custom_events.parse(text))
     assert sorted((b.key or "", b.title) for b in broken) == [
         ("", "(ohne Titel)"), ("", "(ohne Titel)"), ("kaputt-1", "Feier")]
     assert all(b.problem for b in broken)
