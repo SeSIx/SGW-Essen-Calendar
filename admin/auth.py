@@ -22,6 +22,7 @@ SESSION_TTL = 30 * 24 * 3600
 TOKEN_TTL = 48 * 3600
 LOCK_AFTER = 10
 LOCK_SECONDS = 15 * 60
+FAILURE_TTL = 24 * 3600
 IP_LIMIT = 20
 IP_WINDOW = 15 * 60
 MAX_USERS = 3
@@ -203,8 +204,8 @@ def login(conn: sqlite3.Connection, login: str, password: str, ip: str, now: int
         conn.execute("DELETE FROM login_attempts WHERE at <= ?", (now - IP_WINDOW,))
         conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
         conn.execute(
-            "DELETE FROM login_failures WHERE locked_until IS NOT NULL AND locked_until <= ?",
-            (now,))
+            "DELETE FROM login_failures WHERE COALESCE(locked_until, failed_at + ?, 0) <= ?",
+            (FAILURE_TTL, now))
         (recent,) = conn.execute(
             "SELECT COUNT(*) FROM login_attempts WHERE ip = ?", (ip,)).fetchone()
         if recent >= IP_LIMIT:
@@ -233,8 +234,9 @@ def login(conn: sqlite3.Connection, login: str, password: str, ip: str, now: int
             "SELECT id, password_hash FROM users WHERE login = ?", (name,)).fetchone()
         if not ok or current is None or current["password_hash"] != stored:
             conn.execute(
-                "INSERT INTO login_failures (login, failures) VALUES (?, 1) "
-                "ON CONFLICT(login) DO UPDATE SET failures = failures + 1", (name,))
+                "INSERT INTO login_failures (login, failures, failed_at) VALUES (?, 1, ?) "
+                "ON CONFLICT(login) DO UPDATE SET failures = failures + 1, failed_at = excluded.failed_at",
+                (name, now))
             conn.execute(
                 "UPDATE login_failures SET failures = 0, locked_until = ? "
                 "WHERE login = ? AND failures >= ?",

@@ -2,6 +2,8 @@
 
 import multiprocessing
 
+import pytest
+
 from admin import db
 
 
@@ -15,9 +17,18 @@ def _open(path, barrier, out):
         out.put(repr(exc))
 
 
-def test_parallel_first_start_on_a_fresh_database(tmp_path):
+OLD_FAILURES = ("CREATE TABLE login_failures (login TEXT PRIMARY KEY, "
+                "failures INTEGER NOT NULL DEFAULT 0, locked_until INTEGER)")
+
+
+@pytest.mark.parametrize("old_schema", [None, OLD_FAILURES])
+def test_parallel_first_start(tmp_path, old_schema):
     for attempt in range(20):
         path = str(tmp_path / f"fresh{attempt}.db")
+        if old_schema:
+            conn = db.connect(path)
+            conn.execute(old_schema)
+            conn.close()
         ctx = multiprocessing.get_context("fork")
         barrier, out = ctx.Barrier(6), ctx.Queue()
         procs = [ctx.Process(target=_open, args=(path, barrier, out)) for _ in range(6)]
