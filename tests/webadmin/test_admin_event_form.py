@@ -87,6 +87,7 @@ def test_resubmitting_the_same_new_form_creates_one_event(user_client, store, fa
 @pytest.mark.parametrize("overrides, message", [
     ({"start_time": ""}, "Uhrzeit fehlt"),
     ({"multi_day": "1", "end_date": ""}, "Enddatum fehlt"),
+    ({"multi_day": "1", "end_date": "2026-12-20", "end_time": ""}, "Endzeit fehlt"),
 ])
 def test_missing_time_or_end_date_is_a_field_error(user_client, fake_dir, overrides, message):
     before = stored(fake_dir)
@@ -368,6 +369,16 @@ def test_conflict_page_blocks_saving_while_token_is_invalid(user_client, store, 
     r = submit(user_client, edit_path(EVENT_TIMED), page, **TIMED_FORM)
     assert r.status_code == 409
     assert re.search(r'<button type="submit" class="primary" disabled>', r.get_data(as_text=True))
+
+
+def test_conflict_page_blocks_deleting_while_token_is_invalid(user_client, store, monkeypatch):
+    path = f"/termin/{EVENT_TIMED['id']}/loeschen"
+    page = user_client.get(path)
+    store.save([{**EVENT_TIMED, "location": "Hauptbad"}, EVENT_MULTI], store.load().sha, "x", KAPITAEN)
+    monkeypatch.setattr(store, "last_author", lambda: setattr(store, "unauthorized", True))
+    r = submit(user_client, path, page, with_form=False)
+    assert r.status_code == 409
+    assert re.search(r'<button type="submit" class="danger" disabled>Trotzdem', r.get_data(as_text=True))
 
 
 def test_post_with_malformed_id_is_rejected(user_client, store):

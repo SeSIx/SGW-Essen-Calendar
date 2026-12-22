@@ -140,8 +140,8 @@ def test_read_text_asks_for_raw_content():
 
 
 def test_last_author_reads_newest_commit_of_the_file():
-    s, http = store(resp(body=[{"commit": {"author": {"name": "Kapitän"}}}]), resp(body=[]))
-    assert s.last_author() == "Kapitän"
+    s, http = store(resp(body=[{"commit": {"author": {"name": "Kapitän", "email": "k@x.de"}}}]), resp(body=[]))
+    assert s.last_author() == gs.Author("Kapitän", "k@x.de")
     assert http.calls[0][2]["params"] == {"path": "custom_events.json", "sha": "main", "per_page": 1}
     assert s.last_author() is None
 

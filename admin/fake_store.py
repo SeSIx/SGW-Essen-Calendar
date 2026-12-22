@@ -101,9 +101,9 @@ class FakeGitHubStore:
         name, email, message = marker.read_text(encoding="utf-8").splitlines()[:3]
         return name, email, message
 
-    def last_author(self) -> str | None:
+    def last_author(self) -> Author | None:
         commit = self.last_commit()
-        return commit[0] if commit else None
+        return Author(commit[0], commit[1]) if commit else None
 
     def check_token(self) -> datetime | None:
         return self.token_expiry

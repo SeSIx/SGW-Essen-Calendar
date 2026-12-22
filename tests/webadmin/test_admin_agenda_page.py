@@ -1,5 +1,6 @@
 """The start screen: agenda, team filter, banners and the game page."""
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -180,3 +181,34 @@ def test_game_page(user_client):
 
 def test_temporary_start_page_is_gone():
     assert not (TEMPLATES / "start.html").exists()
+
+
+def test_page_title_is_a_heading(user_client):
+    assert re.search(r"<h1>\s*Termine\s*</h1>", text(user_client.get("/")))
+    assert text(user_client.get("/termin/neu")).count("<h1") == 1
+
+
+def test_chip_state_is_exposed_without_button_semantics(user_client):
+    body = text(user_client.get("/?teams=damen"))
+    chips = dict(re.findall(r'<a class="chip[^>]*data-team="([^"]+)"[^>]*aria-describedby="([^"]+)"', body))
+    assert "aria-pressed" not in body
+    assert chips == {slug: "chip-on" if slug == "damen" else "chip-off" for slug in chips} and len(chips) == 6
+    assert re.search(r'<span id="chip-on" hidden>[^<]+</span>', body)
+    assert re.search(r'<span id="chip-off" hidden>[^<]+</span>', body)
+
+
+def test_today_marker_waits_in_the_first_month_when_nothing_is_shown(user_client, fake_dir):
+    (fake_dir / "custom_events.json").write_text("[]", encoding="utf-8")
+    body = user_client.get("/?teams=").get_data(as_text=True)
+    months = re.findall(r"<section data-month( hidden)?>(.*?)</section>", body, re.S)
+    assert len(months) > 1 and all(hidden for hidden, _ in months)
+    assert ['class="today"' in inner for _, inner in months] == [True] + [False] * (len(months) - 1)
+
+
+@pytest.mark.parametrize("copy", [{"title": "Kopie"}, {"title": "Kopie", "start_date": "2026-13-01"}])
+def test_broken_copy_does_not_link_to_the_valid_event(user_client, fake_dir, copy):
+    (fake_dir / "custom_events.json").write_text(
+        json.dumps([EVENT_TIMED, {**EVENT_TIMED, **copy}]), encoding="utf-8")
+    body = text(user_client.get("/"))
+    assert "Kopie" in body and "bitte Julius Bescheid geben" in body
+    assert body.count(f'href="/termin/{EVENT_TIMED["id"]}"') == 1

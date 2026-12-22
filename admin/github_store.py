@@ -62,7 +62,7 @@ class Store(Protocol):
     def load(self) -> Snapshot: ...
     def save(self, entries: list, sha: str, message: str, author: Author) -> None: ...
     def read_text(self, path: str) -> str: ...
-    def last_author(self) -> str | None: ...
+    def last_author(self) -> Author | None: ...
     def check_token(self) -> datetime | None: ...
 
 
@@ -165,15 +165,16 @@ class GitHubStore:
         except UnicodeDecodeError:
             raise CorruptFile(f"{path} ist kein UTF-8") from None
 
-    def last_author(self) -> str | None:
+    def last_author(self) -> Author | None:
         # Informational only: anything unexpected means "unknown", never an error.
         resp = self._call("GET", f"{API}/repos/{self._repo}/commits", params={
             "path": EVENTS_PATH, "sha": self._branch, "per_page": 1})
         try:
-            name = resp.json()[0]["commit"]["author"]["name"]
+            author = resp.json()[0]["commit"]["author"]
+            name, email = author["name"], author["email"]
         except (ValueError, KeyError, IndexError, TypeError):
             return None
-        return name if isinstance(name, str) else None
+        return Author(name, email) if isinstance(name, str) and isinstance(email, str) else None
 
     def check_token(self) -> datetime | None:
         self._call("GET", f"{API}/rate_limit")

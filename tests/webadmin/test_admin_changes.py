@@ -1,5 +1,7 @@
 """Per-event conflict detection, idempotent create and the single retry."""
 
+import json
+
 import pytest
 
 import custom_events
@@ -94,6 +96,22 @@ def test_broken_entries_are_carried_along_and_editable():
     assert fixed in repaired and BROKEN not in repaired
 
 
+def _with_duplicate():
+    duplicate = edited(EVENT_TIMED, title="Kopie", start_date="2026-11-01")
+    return duplicate, Snapshot(custom_events.parse(json.dumps([EVENT_TIMED, duplicate])), "sha-1")
+
+
+def test_update_leaves_a_duplicate_of_the_id_alone():
+    duplicate, s = _with_duplicate()
+    new = edited(EVENT_TIMED, title="Mein")
+    assert changes.update(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED), new) == [new, duplicate]
+
+
+def test_delete_does_not_promote_a_duplicate_of_the_id():
+    _, s = _with_duplicate()
+    assert changes.delete(s, EVENT_TIMED["id"], custom_events.event_rev(EVENT_TIMED)) == []
+
+
 def test_message_and_author():
     assert changes.message("Trainer", "Weihnachtsfeier", "geändert") == "Trainer: „Weihnachtsfeier“ geändert"
     assert changes.message("Trainer", "Zeile\nzwei", "angelegt") == "Trainer: „Zeile zwei“ angelegt"
@@ -135,8 +153,19 @@ def test_commit_without_change_does_not_write(fake_dir):
 
 def test_shown_author_is_the_app_display_name():
     mapping = {"julius": ("Julius Gerecke", "j@x.de")}
-    names = {"julius": "Julius"}.get
-    assert changes.shown_author("MaxK (SGW-Admin)", mapping, names) == "MaxK"
-    assert changes.shown_author("Julius Gerecke", mapping, names) == "Julius"
-    assert changes.shown_author("Fremder", mapping, names) == "Fremder"
-    assert changes.shown_author("Julius Gerecke", mapping, {}.get) == "Julius Gerecke"
+    names = {"julius": "Julius", "trainer": "MaxK"}.get
+    assert changes.shown_author(changes.author_for("trainer", "MaxK"), mapping, names) == "MaxK"
+    assert changes.shown_author(changes.author_for("julius", "Julius", mapping), mapping, names) == "Julius"
+    assert changes.shown_author(Author("Julius Gerecke", "j@x.de"), mapping, {}.get) == "Julius Gerecke"
+
+
+@pytest.mark.parametrize("name", ["Fremder", "Julius Gerecke", "Fremder (SGW-Admin)"])
+def test_shown_author_keeps_foreign_names(name):
+    mapping = {"julius": ("Julius Gerecke", "j@x.de")}
+    assert changes.shown_author(Author(name, "fremd@x.de"), mapping, {"julius": "Julius"}.get) == name
+
+
+def test_shown_author_tells_two_mapped_logins_with_one_name_apart():
+    mapping = {"eins": ("Max", "eins@x.de"), "zwei": ("Max", "zwei@x.de")}
+    names = {"eins": "Max E.", "zwei": "Max Z."}.get
+    assert changes.shown_author(Author("Max", "zwei@x.de"), mapping, names) == "Max Z."

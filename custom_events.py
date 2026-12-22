@@ -118,6 +118,8 @@ def validate(raw: object) -> dict:
         end = None
     if start_time is None and end_time is not None:
         raise ValidationError("end_time", "Ganztägige Termine haben keine Endzeit")
+    if end is not None and start_time and not end_time:
+        raise ValidationError("end_time", "Endzeit fehlt – oder „Ganztägig“ wählen")
     if end is None and start_time and end_time and end_time <= start_time:
         raise ValidationError("end_time", "Ende liegt vor Beginn")
 
@@ -163,8 +165,20 @@ def _sort_key(entry: object) -> tuple[str, str]:
 
 
 def serialize(entries: list) -> str:
-    """The one canonical file layout; broken entries are kept so nothing is lost."""
-    return json.dumps(sorted(entries, key=_sort_key), indent=2, ensure_ascii=False) + "\n"
+    """The one canonical file layout; broken entries are kept so nothing is lost.
+
+    parse() uses the first entry with an id, so a duplicate never sorts before it.
+    """
+    first_keys: dict[str, tuple[str, str]] = {}
+    keyed = []
+    for entry in entries:
+        key = _sort_key(entry)
+        event_id = entry.get("id") if isinstance(entry, dict) else None
+        if isinstance(event_id, str):
+            key = max(key, first_keys.setdefault(event_id, key))
+        keyed.append((key, entry))
+    ordered = [entry for _, entry in sorted(keyed, key=lambda pair: pair[0])]
+    return json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
 
 
 def event_rev(event: dict) -> str:

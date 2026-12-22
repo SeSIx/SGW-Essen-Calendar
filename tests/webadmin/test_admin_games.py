@@ -187,3 +187,24 @@ def test_cache_survives_concurrent_requests(fake_dir):
     for t in threads:
         t.join()
     assert not errors
+
+
+def test_failed_refresh_keeps_what_another_request_fetched_meanwhile(fake_dir):
+    tick = Tick()
+
+    class Overtaken(FakeGitHubStore):
+        """While the first read is under way, a second request succeeds; then the first one fails."""
+        first = True
+
+        def read_text(self, path):
+            if self.first:
+                self.first = False
+                assert len(cache.games(["damen"])[0]) == 1
+                raise Unavailable("down")
+            return super().read_text(path)
+
+    cache = games.GameCache(Overtaken(fake_dir), clock=tick)
+    found, stale = cache.games(["damen"])
+    assert len(found) == 1 and not stale
+    found, stale = cache.games(["damen"])
+    assert len(found) == 1 and not stale

@@ -101,7 +101,7 @@ def index():
     try:
         snapshot = svc.store.load()
         events = snapshot.result.valid
-        broken = agenda.broken_items(snapshot.result.invalid)
+        broken = agenda.broken_items(snapshot.result)
     except StoreError as exc:
         problem = store_problem(exc)
     # Every team is rendered; the chips only hide items, so toggling needs no reload.
@@ -226,7 +226,8 @@ def _form(mode, data, event_id, rev, *, error=None, field_errors=None, notice=No
     return render_template(
         "event_form.html", mode=mode, data=data, event_id=event_id, rev=rev, error=error, notice=notice,
         field_errors=field_errors or {}, save_blocked=services().store.unauthorized,
-        pools=places.POOLS, maps_url=places.maps_url(data.location) if mode == "edit" and data.location else None,
+        pools=places.POOLS, maps_base=places.maps_url(""),
+        maps_url=places.maps_url(data.location) if data.location else None,
     ), status
 
 
@@ -238,16 +239,16 @@ def _invalid(mode, data, event_id, rev, err):
 
 def _who() -> str:
     try:
-        raw = services().store.last_author()
+        author = services().store.last_author()
     except StoreError:
         return "jemand anderem"
-    if not raw:
+    if author is None or not author.name:
         return "jemand anderem"
 
     def display_name_of(login):
         row = auth.get_user(get_db(), login)
         return row["display_name"] if row else None
-    return changes.shown_author(raw, services().settings.git_authors, display_name_of)
+    return changes.shown_author(author, services().settings.git_authors, display_name_of)
 
 
 def _conflict(kind, event_id, mine, current):

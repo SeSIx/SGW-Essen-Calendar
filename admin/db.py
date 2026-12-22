@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS login_failures (
     login         TEXT PRIMARY KEY,
     failures      INTEGER NOT NULL DEFAULT 0,
-    locked_until  INTEGER
+    locked_until  INTEGER,
+    failed_at     INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id_hash     TEXT PRIMARY KEY,
@@ -70,6 +71,11 @@ def connect(path: str) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # Databases created before this column existed; the lock keeps a second worker from adding it too.
+    with transaction(conn):
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(login_failures)")}
+        if "failed_at" not in columns:
+            conn.execute("ALTER TABLE login_failures ADD COLUMN failed_at INTEGER")
 
 
 @contextmanager

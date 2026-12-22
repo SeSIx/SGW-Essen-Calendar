@@ -68,7 +68,10 @@ def update(snapshot: Snapshot, event_id: str, rev: str, event: dict) -> list:
         return entries(snapshot) + [event]  # "keep my version" of a deleted event
     if current is None or _rev(current) != rev:
         raise EventConflict(current)
-    return [event if _id_of(e) == event_id else e for e in entries(snapshot)]
+    # Only the entry find() returns: a duplicate of the id may be another event.
+    stored = entries(snapshot)
+    at = next(i for i, e in enumerate(stored) if _id_of(e) == event_id)
+    return stored[:at] + [event] + stored[at + 1:]
 
 
 def delete(snapshot: Snapshot, event_id: str, rev: str) -> list | None:
@@ -77,6 +80,7 @@ def delete(snapshot: Snapshot, event_id: str, rev: str) -> list | None:
         return None  # already gone, e.g. a second tap
     if _rev(current) != rev:
         raise EventConflict(current)
+    # Duplicates go too: one left behind would become the published event.
     return [e for e in entries(snapshot) if _id_of(e) != event_id]
 
 
@@ -118,13 +122,12 @@ def author_for(login: str, display_name: str,
 AUTHOR_SUFFIX = " (SGW-Admin)"
 
 
-def shown_author(raw: str, mapping: Mapping[str, tuple[str, str]],
+def shown_author(author: Author, mapping: Mapping[str, tuple[str, str]],
                  display_name_of: Callable[[str], str | None]) -> str:
-    """The app display name for a stored commit author name; foreign authors stay as they are.
-
-    The store only reports the name, so a mapped identity is recognised by its mapped name.
-    """
-    for login, (name, _email) in mapping.items():
-        if raw == name:
-            return display_name_of(login) or raw
-    return raw.removesuffix(AUTHOR_SUFFIX)
+    """The app display name for a stored commit author; foreign authors stay as they are."""
+    for login, identity in mapping.items():
+        if author == Author(*identity):
+            return display_name_of(login) or author.name
+    login = author.email.removeprefix("admin+").removesuffix("@sgw-essen.local")
+    name = author.name.removesuffix(AUTHOR_SUFFIX)
+    return name if author == author_for(login, name) else author.name

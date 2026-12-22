@@ -39,7 +39,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="rev" value="{{ rev }}">
   <a class="button secondary" href="{{ url_for('main.index') }}">Abbrechen</a>
-  <button type="submit" class="danger">Trotzdem löschen</button>
+  <button type="submit" class="danger"{% if save_blocked %} disabled{% endif %}>Trotzdem löschen</button>
 </form>
 {% endif %}
 {% endblock %}

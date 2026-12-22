@@ -69,6 +69,7 @@ def test_cache_is_saved_even_after_a_failed_scrape():
     assert "uses: actions/cache/save@v6" in step
     assert "if: ${{ !cancelled() }}" in step
     assert "path: output" in step
-    assert "key: dsv-data-${{ github.run_id }}" in step
+    # Cache entries are immutable and a re-run keeps its run_id, so the attempt is part of the key.
+    assert "key: dsv-data-${{ github.run_id }}-${{ github.run_attempt }}\n" in step
     assert WORKFLOW.index("- name: Commit changed calendars") < WORKFLOW.index(
         "- name: Save scraped data")

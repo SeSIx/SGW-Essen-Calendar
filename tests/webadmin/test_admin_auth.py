@@ -326,3 +326,34 @@ def test_lock_during_password_check_cancels_the_login(conn, monkeypatch):
     result = auth.login(conn, "trainer", PW, "1.1.1.1", NOW)
     assert result.session is None
     assert result.error == auth.TOO_MANY
+
+
+def _failure_names(conn):
+    return {row["login"] for row in conn.execute("SELECT login FROM login_failures")}
+
+
+def test_old_failures_below_the_lock_threshold_are_purged(conn):
+    auth.login(conn, "alt", "falsch", "1.1.1.1", NOW)
+    auth.login(conn, "neu", "falsch", "1.1.1.1", NOW + 1)
+    auth.login(conn, "dritter", "falsch", "1.1.1.1", NOW + auth.FAILURE_TTL)
+    assert _failure_names(conn) == {"neu", "dritter"}
+
+
+def test_every_failure_extends_the_memory_of_a_name(conn):
+    auth.login(conn, "trainer", "falsch", "1.1.1.1", NOW)
+    auth.login(conn, "trainer", "falsch", "1.1.1.1", NOW + auth.FAILURE_TTL - 1)
+    auth.login(conn, "dritter", "falsch", "1.1.1.1", NOW + auth.FAILURE_TTL + 1)
+    row = conn.execute("SELECT failures FROM login_failures WHERE login = 'trainer'").fetchone()
+    assert row["failures"] == 2
+
+
+def test_database_from_before_failure_ages_is_upgraded(tmp_path):
+    c = db.connect(str(tmp_path / "old.db"))
+    c.execute("CREATE TABLE login_failures (login TEXT PRIMARY KEY, "
+              "failures INTEGER NOT NULL DEFAULT 0, locked_until INTEGER)")
+    c.execute("INSERT INTO login_failures VALUES ('alt', 3, NULL), ('gesperrt', 0, ?)", (NOW + 60,))
+    db.init_schema(c)
+    db.init_schema(c)
+    auth.login(c, "neu", "falsch", "1.1.1.1", NOW)
+    assert _failure_names(c) == {"gesperrt", "neu"}
+    c.close()

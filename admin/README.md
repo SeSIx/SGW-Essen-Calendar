@@ -140,11 +140,25 @@ docker compose -f admin/compose.yml run --rm --no-deps --user root \
   --cap-add DAC_OVERRIDE --cap-add CHOWN --entrypoint sh \
   -v /root/backups/sgw-admin:/backup:ro sgw-admin \
   -c 'db="${SGW_ADMIN_DB:-/data/sgw-admin.db}"; rm -f "$db-wal" "$db-shm" && cp /backup/<datei> "$db" && chmod 600 "$db" && chown sgw:sgw "$db"'
-docker compose -f admin/compose.yml start sgw-admin
-docker ps --filter name=sgw-admin     # nach ca. 30 s „healthy“
-docker exec sgw-admin sgw-admin users
+docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin users
 ```
 
-Danach für jedes Konto in der `users`-Liste `docker exec sgw-admin sgw-admin logout-all <login>`
-ausführen und offene Einladungen neu ausstellen. Der Stand des Backups kann Sitzungen und
-Tokens enthalten, die inzwischen widerrufen wurden; ohne diesen Schritt leben sie wieder auf.
+Der Stand des Backups kann Sitzungen und Einladungen enthalten, die inzwischen widerrufen wurden. Sie
+gelten wieder, sobald die App läuft. Deshalb vor dem Start für jedes Konto in der Liste die
+Sitzungen beenden und für jedes Konto mit „Einladung offen“ einen neuen Link ausstellen, der den
+alten ersetzt:
+
+```bash
+docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin logout-all <login>
+docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin invite <login>
+```
+
+Mit dem Backup gelten auch die damaligen Passwörter wieder. Wurde ein Passwort seither
+zurückgesetzt, für dieses Konto statt `invite` den Befehl `reset <login>` ausführen.
+
+Erst danach starten:
+
+```bash
+docker compose -f admin/compose.yml start sgw-admin
+docker ps --filter name=sgw-admin     # nach ca. 30 s „healthy“
+```
