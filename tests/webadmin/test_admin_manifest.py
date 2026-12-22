@@ -1,6 +1,7 @@
 """PWA manifest: one white splash, and a maskable icon that survives cropping."""
 
 import json
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -72,10 +73,8 @@ def test_maskable_icon():
     assert all(c == WHITE for c in corners(rows))
     ink = [(x, y) for y, row in enumerate(rows) for x, px in enumerate(row) if px != WHITE]
     assert ink, "the logo is missing"
-    xs, ys = [p[0] for p in ink], [p[1] for p in ink]
-    margin = 51  # the safe zone is the central 80 %
-    assert min(xs) >= margin and min(ys) >= margin
-    assert max(xs) < 512 - margin and max(ys) < 512 - margin
+    center, radius = 511 / 2, 0.4 * 512  # the safe zone is a circle with 80 % of the width
+    assert max(math.hypot(x - center, y - center) for x, y in ink) <= radius
 
 
 def test_existing_icons_kept():
