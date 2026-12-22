@@ -87,6 +87,7 @@ def test_resubmitting_the_same_new_form_creates_one_event(user_client, store, fa
 @pytest.mark.parametrize("overrides, message", [
     ({"start_time": ""}, "Uhrzeit fehlt"),
     ({"multi_day": "1", "end_date": ""}, "Enddatum fehlt"),
+    ({"multi_day": "1", "end_date": "2026-12-20", "end_time": ""}, "Endzeit fehlt"),
 ])
 def test_missing_time_or_end_date_is_a_field_error(user_client, fake_dir, overrides, message):
     before = stored(fake_dir)

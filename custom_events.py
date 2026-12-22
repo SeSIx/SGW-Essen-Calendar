@@ -118,6 +118,8 @@ def validate(raw: object) -> dict:
         end = None
     if start_time is None and end_time is not None:
         raise ValidationError("end_time", "Ganztägige Termine haben keine Endzeit")
+    if end is not None and start_time and not end_time:
+        raise ValidationError("end_time", "Endzeit fehlt – oder „Ganztägig“ wählen")
     if end is None and start_time and end_time and end_time <= start_time:
         raise ValidationError("end_time", "Ende liegt vor Beginn")
 

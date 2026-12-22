@@ -47,6 +47,15 @@ def test_all_day_multi_day_event_is_valid():
     assert event["end_date"] == "2026-09-05"
 
 
+def test_timed_multi_day_event_with_an_end_time_is_valid():
+    event = ce.validate(_raw(end_date="2026-09-05", end_time="12:00"))
+    assert (event["end_date"], event["end_time"]) == ("2026-09-05", "12:00")
+
+
+def test_one_day_event_needs_no_end_time():
+    assert ce.validate(_raw(end_date="2026-09-03", end_time=None))["end_time"] is None
+
+
 def test_end_date_equal_to_start_is_normalized_away():
     assert ce.validate(_raw(end_date="2026-09-03"))["end_date"] is None
 
@@ -68,6 +77,7 @@ def test_end_date_equal_to_start_is_normalized_away():
     ({"start_time": None, "end_time": "21:30"}, "end_time"),
     ({"end_time": "19:30"}, "end_time"),
     ({"end_time": "18:00"}, "end_time"),
+    ({"end_date": "2026-09-05", "end_time": None}, "end_time"),
 ])
 def test_invalid_values_name_the_field(overrides, field):
     assert _field_of(_raw(**overrides)) == field
