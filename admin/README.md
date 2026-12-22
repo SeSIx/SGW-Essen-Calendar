@@ -153,6 +153,9 @@ docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin logou
 docker compose -f admin/compose.yml run --rm --no-deps sgw-admin sgw-admin invite <login>
 ```
 
+Mit dem Backup gelten auch die damaligen Passwörter wieder. Wurde ein Passwort seither
+zurückgesetzt, für dieses Konto statt `invite` den Befehl `reset <login>` ausführen.
+
 Erst danach starten:
 
 ```bash
