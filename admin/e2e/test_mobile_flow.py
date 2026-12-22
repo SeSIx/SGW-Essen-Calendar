@@ -2,6 +2,8 @@
 
 import json
 import os
+import re
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -13,10 +15,18 @@ SHOTS = Path(os.environ.get("SGW_E2E_SHOTS", "admin/e2e/screenshots"))
 FAKE = Path(os.environ.get("SGW_E2E_FAKE_DIR", "/nonexistent"))
 TITLE = "E2E Trainingslager"
 PASSWORD = "E2E-Wasserball-Essen-2026"
+# The start screen lists only what has not ended yet, so fixed dates would expire.
+START = (date.today() + timedelta(days=30)).isoformat()
+END = (date.today() + timedelta(days=32)).isoformat()
+CLUB_DATE = {"id": "e2e-club-date", "title": "E2E Vereinstermin", "start_date": START, "start_time": "19:00",
+             "end_date": None, "end_time": "21:00", "location": None, "description": None}
 
 
 @pytest.fixture(scope="module")
 def page():
+    # The copied file may hold no upcoming club date; the filter test needs one.
+    events = FAKE / "custom_events.json"
+    events.write_text(json.dumps([*stored(), CLUB_DATE]), encoding="utf-8")
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
@@ -73,15 +83,15 @@ def test_full_flow(page):
     page.check("input[name=all_day]")
     page.check("input[name=multi_day]")
     expect(page.locator("input[name=start_time]")).to_be_hidden()
-    page.fill("input[name=start_date]", "2026-12-04")
-    page.fill("input[name=end_date]", "2026-12-06")
+    page.fill("input[name=start_date]", START)
+    page.fill("input[name=end_date]", END)
     page.fill("input[name=location]", "Sportpark Wedau")
     shot(page, "04-formular")
     page.get_by_role("button", name="Sichern").click()
     expect(page.get_by_text("Gespeichert ✓ – Kalender in ca. 1 Min. aktuell")).to_be_visible()
     shot(page, "05-gespeichert")
     [created] = ours()
-    assert (created["start_time"], created["end_date"]) == (None, "2026-12-06")
+    assert (created["start_time"], created["end_date"]) == (None, END)
 
     page.locator("a.item", has_text=TITLE).click()
     page.fill("input[name=location]", "Sportpark Duisburg-Wedau")
@@ -141,6 +151,20 @@ def test_instant_filter_survives_reload(page):
     shot(page, "09-filter-sofort")
 
 
+def test_timed_multi_day_event_asks_for_an_end_time(page):
+    before = stored()
+    page.goto(BASE + "/termin/neu")
+    page.fill("input[name=title]", TITLE)
+    page.check("input[name=multi_day]")
+    page.fill("input[name=start_date]", START)
+    page.fill("input[name=start_time]", "16:00")
+    page.fill("input[name=end_date]", END)
+    page.get_by_role("button", name="Sichern").click()
+    expect(page.get_by_text("Endzeit fehlt – oder „Ganztägig“ wählen")).to_be_visible()
+    expect(page.locator("input[name=title]")).to_have_value(TITLE)
+    assert stored() == before
+
+
 def test_pool_quick_picks_and_map_link(page):
     page.goto(BASE + "/termin/neu")
     expect(page.get_by_role("link", name="Karte öffnen")).to_have_count(0)
@@ -150,6 +174,12 @@ def test_pool_quick_picks_and_map_link(page):
     page.get_by_role("button", name="Hesse").click()
     expect(page.locator("input[name=location]")).to_have_value(
         'Freibad Dellwig "Hesse", Scheppmannskamp 6, 45357 Essen')
+    form_link = page.get_by_role("link", name="Karte öffnen")
+    expect(form_link).to_have_attribute("href", re.compile("query=Freibad%20Dellwig"))
+    page.fill("input[name=location]", "Halle 1")
+    expect(form_link).to_have_attribute("href", re.compile("query=Halle%201$"))
+    page.fill("input[name=location]", "")
+    expect(form_link).to_have_count(0)
     box = page.get_by_role("button", name="LZ Rüttenscheid").bounding_box()
     assert box["height"] >= 44
     shot(page, "10-orte")
