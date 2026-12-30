@@ -116,7 +116,7 @@ def test_without_a_commit_it_only_lists_what_is_new(env):
     listed = refused(env, "").stdout
     newest = commit_id(env, "main")
     assert "newer" in listed and "version" in listed
-    assert f"diff HEAD {newest}" in listed and f"update.sh {newest}" in listed
+    assert f"diff HEAD {newest} | cat -v" in listed and f"update.sh {newest}" in listed
 
 
 def test_the_list_says_so_when_nothing_is_new(env):

@@ -30,12 +30,12 @@ main() {
             echo "update: nothing new on stable since the checked-out version."
             exit 1
         fi
-        # Anyone who can push writes the names and subjects: cat -v shows control characters
+        # Anyone who can push writes names, subjects and code: cat -v shows control characters
         # instead of obeying them. The log leaves out what a merge changed, the stat does not.
         git -C "$CODE" --no-pager log --format='%h %an: %s' "HEAD..$tested" -- "${code[@]}" | cat -v
         git -C "$CODE" --no-pager diff --stat=100 HEAD "$tested" -- "${code[@]}" | cat -v
         echo "update: nothing installed. Read the changes, then approve exactly this commit:"
-        echo "  git -C $CODE diff HEAD $tested"
+        echo "  git -C $CODE diff HEAD $tested | cat -v | less"
         echo "  update.sh $tested"
         exit 1
     fi
