@@ -8,6 +8,7 @@ import pytest
 from icalendar import Calendar
 
 import combine
+import custom_events
 import db
 
 H1 = {
@@ -269,3 +270,14 @@ def test_custom_event_without_location_has_no_map_line(out):
     combine.write_termine_ics(out)
     assert str(_vevent_of(out, "Ohne Ort")["DESCRIPTION"]) == "Nur Text"
     assert "DESCRIPTION" not in _vevent_of(out, "Ganz leer")
+
+
+@pytest.mark.parametrize("day", ["2000-01-01", "2100-12-31"])
+@pytest.mark.parametrize("times", [
+    {"start_time": None, "end_time": None},
+    {"start_time": "00:10", "end_time": None},
+    {"start_time": "23:30", "end_time": None},
+])
+def test_every_date_the_admin_app_accepts_can_be_published(day, times):
+    event = custom_events.validate({"id": "rand-1", "title": "Rand", "start_date": day, **times})
+    assert "SUMMARY:Rand" in combine._build_custom_vevent(event, "20260101T000000Z")

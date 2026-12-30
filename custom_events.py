@@ -19,6 +19,8 @@ FIELDS = ("id", "title", "start_date", "start_time", "end_date", "end_time",
 MAX_TITLE = 120
 MAX_LOCATION = 200
 MAX_DESCRIPTION = 2000
+# Time zone sums overflow at the ends of the calendar, which would stop every feed.
+MIN_YEAR, MAX_YEAR = 2000, 2100
 
 _ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -80,9 +82,12 @@ def _date(raw: dict, field: str, *, required: bool) -> date | None:
     if not isinstance(value, str) or not _DATE.fullmatch(value):
         raise ValidationError(field, "muss ein Datum im Format JJJJ-MM-TT sein")
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except ValueError:
         raise ValidationError(field, "ist kein gültiges Datum") from None
+    if not MIN_YEAR <= parsed.year <= MAX_YEAR:
+        raise ValidationError(field, f"muss zwischen {MIN_YEAR} und {MAX_YEAR} liegen")
+    return parsed
 
 
 def _time(raw: dict, field: str) -> str | None:
