@@ -192,6 +192,23 @@ def test_ip_limit_is_20_per_15_minutes_and_persisted(conn, tmp_path):
     reopened.close()
 
 
+@pytest.mark.parametrize("other, error", [
+    ("2001:db8:1:2:ffff::9", auth.TOO_MANY),  # same /64: one connection
+    ("2001:db8:1:3::1", auth.GENERIC_LOGIN_ERROR),
+])
+def test_ip_limit_counts_an_ipv6_network_as_one_address(conn, other, error):
+    for i in range(auth.IP_LIMIT):
+        auth.login(conn, "niemand", "x", f"2001:db8:1:2::{i:x}", NOW)
+    assert auth.login(conn, "jemand", "x", other, NOW).error == error
+
+
+def test_ip_limit_keeps_mapped_ipv4_addresses_apart(conn):
+    for _ in range(auth.IP_LIMIT):
+        auth.login(conn, "niemand", "x", "::ffff:9.9.9.9", NOW)
+    assert auth.login(conn, "jemand", "x", "9.9.9.9", NOW).error == auth.TOO_MANY
+    assert auth.login(conn, "jemand", "x", "::ffff:9.9.9.8", NOW).error == auth.GENERIC_LOGIN_ERROR
+
+
 def test_session_lasts_30_days(conn):
     session = _account(conn)
     assert auth.load_session(conn, session, NOW + auth.SESSION_TTL - 1)

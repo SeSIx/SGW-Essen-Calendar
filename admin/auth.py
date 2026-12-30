@@ -5,6 +5,7 @@ SHA-256 hashes, so a copy of the database file does not let anyone log in.
 """
 
 import hashlib
+import ipaddress
 import re
 import secrets
 import sqlite3
@@ -196,9 +197,23 @@ def _locked_until(conn: sqlite3.Connection, name: str) -> int | None:
     return row["locked_until"] if row else None
 
 
+def _address_key(ip: str) -> str:
+    """One connection usually owns a whole IPv6 /64, so that counts as one address."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 4:
+        return str(address)
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    return str(ipaddress.ip_network((int(address), 64), strict=False))
+
+
 def login(conn: sqlite3.Connection, login: str, password: str, ip: str, now: int) -> LoginResult:
     """Failures and locks are keyed by the name typed, so unknown names behave the same."""
     name = login.strip().lower()
+    ip = _address_key(ip)
     with db.transaction(conn):
         conn.execute("DELETE FROM login_attempts WHERE at <= ?", (now - IP_WINDOW,))
         conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
