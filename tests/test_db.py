@@ -122,3 +122,14 @@ def test_changed_upsert_does_touch_last_updated(tmp_path):
     db.upsert_game(conn, {**FULL, "home_score": 99})
     conn.commit()
     assert conn.execute("SELECT last_updated FROM games").fetchone()[0] != "2020-01-01 00:00:00"
+
+
+def test_two_players_with_the_same_name_do_not_stop_the_update(tmp_path):
+    conn = db.init_db(str(tmp_path / "t.db"))
+    db.upsert_game(conn, GAME)
+    db.replace_player_stats(conn, "g1", [
+        {"player_name": "N.N.", "cap_number": 3, "goals": 2, "exclusions": 1},
+        {"player_name": "N.N.", "cap_number": 7, "goals": 1, "penalty_throws": 1},
+    ])
+    rows = conn.execute("SELECT player_name, goals, exclusions, penalty_throws FROM player_stats").fetchall()
+    assert [tuple(r) for r in rows] == [("N.N.", 3, 1, 1)]

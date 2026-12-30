@@ -174,7 +174,11 @@ def replace_player_stats(
             "goals", "exclusions", "penalty_throws")
     placeholders = ", ".join("?" * len(cols))
     col_list = ", ".join(cols)
-    sql = f"INSERT INTO player_stats ({col_list}) VALUES ({placeholders})"
+    # A roster can list a name twice, e.g. two placeholders "N.N.".
+    sql = (f"INSERT INTO player_stats ({col_list}) VALUES ({placeholders}) "
+           "ON CONFLICT (game_id, player_name) DO UPDATE SET "
+           "goals = goals + excluded.goals, exclusions = exclusions + excluded.exclusions, "
+           "penalty_throws = penalty_throws + excluded.penalty_throws")
     for row in rows:
         conn.execute(sql, [
             game_id,
