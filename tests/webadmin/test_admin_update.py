@@ -114,7 +114,23 @@ def test_a_later_commit_on_stable_is_not_installed(env):
 def test_without_a_commit_it_only_lists_what_is_new(env):
     git(Path(env["CODE_DIR"] + "-origin"), "branch", "-f", "stable", "main")
     listed = refused(env, "").stdout
-    assert commit_id(env, "main") in listed and "newer" in listed and "version" in listed
+    newest = commit_id(env, "main")
+    assert "newer" in listed and "version" in listed
+    assert f"diff HEAD {newest}" in listed and f"update.sh {newest}" in listed
+
+
+def test_the_list_says_so_when_nothing_is_new(env):
+    result = refused(env, "")
+    assert "nothing new" in result.stdout and "update.sh " + commit_id(env, "stable") not in result.stdout
+
+
+def test_a_commit_message_cannot_hide_lines_of_the_list(env):
+    origin = Path(env["CODE_DIR"] + "-origin")
+    (origin / "version").write_text("evil")
+    git(origin, "commit", "-qam", "evil\x1b[2K\x1b[8m")
+    git(origin, "branch", "-f", "stable", "main")
+    listed = refused(env, "").stdout
+    assert "evil" in listed and "\x1b" not in listed
 
 
 def test_the_list_shows_a_file_that_only_a_merge_commit_changed(env):
@@ -136,21 +152,24 @@ def test_a_name_that_can_move_is_no_approval(env, name):
     refused(env, name)
 
 
-def test_an_untested_commit_is_refused(env):
+def test_a_shortened_commit_is_no_approval(env):
+    refused(env, commit_id(env, "stable")[:12])
+
+
+def test_a_commit_that_is_not_on_stable_is_refused(env):
     assert "stable" in refused(env, commit_id(env, "main")).stderr
 
 
-def test_an_older_commit_is_refused(env):
+def test_an_older_commit_can_be_installed_and_is_named_as_such(env):
     git(Path(env["CODE_DIR"] + "-origin"), "branch", "-f", "stable", "main")
     assert update(env)[0].returncode == 0
-    Path(env["FAKE_LOG"]).unlink()
-    result, calls = update(env, commit_id(env, "main~1"))
-    assert result.returncode != 0 and calls == []
-    assert (Path(env["CODE_DIR"]) / "version").read_text() == "newer"
+    result, _ = update(env, commit_id(env, "main~1"))
+    assert result.returncode == 0 and "does not contain the version before" in result.stderr
+    assert (Path(env["CODE_DIR"]) / "version").read_text() == "tested"
 
 
 @pytest.mark.parametrize("pinned, warned", [(True, False), (False, True)])
-def test_it_says_when_oberhausens_calendar_runs_another_commit(env, pinned, warned):
+def test_it_says_when_oberhausens_calendar_is_not_pinned_to_the_commit(env, pinned, warned):
     origin = Path(env["CLUB_DIR"] + "-origin")
     flow = origin / ".github" / "workflows" / "update-calendar.yml"
     flow.parent.mkdir(parents=True)

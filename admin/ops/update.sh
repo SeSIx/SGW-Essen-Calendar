@@ -25,26 +25,31 @@ main() {
     git -C "$CODE" fetch -q origin +refs/heads/stable:refs/remotes/origin/stable
     tested="$(git -C "$CODE" rev-parse refs/remotes/origin/stable)"
     if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
-        echo "New code since the installed version, up to $tested:"
         code=(. ':!*.ics' ':!custom_events.json')
-        git -C "$CODE" --no-pager log --format='%h %an: %s' "HEAD..$tested" -- "${code[@]}"
-        # The log leaves out what a merge commit itself changed; this does not.
-        git -C "$CODE" --no-pager diff --stat=100 HEAD "$tested" -- "${code[@]}"
-        echo "update: nothing changed. Check these commits, then: update.sh <full commit id>" >&2
+        if git -C "$CODE" diff --quiet HEAD "$tested" -- "${code[@]}"; then
+            echo "update: nothing new on stable since the checked-out version."
+            exit 1
+        fi
+        # Anyone who can push writes the names and subjects: cat -v shows control characters
+        # instead of obeying them. The log leaves out what a merge changed, the stat does not.
+        git -C "$CODE" --no-pager log --format='%h %an: %s' "HEAD..$tested" -- "${code[@]}" | cat -v
+        git -C "$CODE" --no-pager diff --stat=100 HEAD "$tested" -- "${code[@]}" | cat -v
+        echo "update: nothing installed. Read the changes, then approve exactly this commit:"
+        echo "  git -C $CODE diff HEAD $tested"
+        echo "  update.sh $tested"
         exit 1
     fi
     if ! git -C "$CODE" merge-base --is-ancestor "$commit" "$tested"; then
-        echo "update: $commit is not on the branch stable, so its tests are not green." >&2
+        echo "update: $commit is not on the branch stable." >&2
         exit 1
     fi
     if ! git -C "$CODE" merge-base --is-ancestor HEAD "$commit"; then
-        echo "update: $commit is older than the installed version." >&2
-        exit 1
+        echo "update: note: $commit does not contain the version before, this goes back." >&2
     fi
     git -C "$CODE" checkout -q -B stable "$commit"
     git -C "$CLUB" pull -q --ff-only
     if ! grep -qsF "club-calendar.yml@$commit" "$CLUB/.github/workflows/update-calendar.yml"; then
-        echo "update: Oberhausen's calendar runs another commit, see its update-calendar.yml." >&2
+        echo "update: Oberhausen's calendar is not pinned to this commit, see its update-calendar.yml." >&2
     fi
     # Only a healthy image is worth going back to: a second try must not overwrite it.
     good="$(docker inspect -f '{{if eq .State.Health.Status "healthy"}}{{.Image}}{{end}}' sgw-admin || true)"

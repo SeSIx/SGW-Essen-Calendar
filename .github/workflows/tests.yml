@@ -57,7 +57,7 @@ jobs:
         if: needs.test.result == 'failure'
         run: |
           gh label create tests-red --color B60205 \
-            --description "Tests fail on main, other clubs get no updates" --force
+            --description "Tests fail on main, no releases" --force
           run="[Run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
           existing=$(gh issue list --label tests-red --state open --json number --jq '.[0].number // empty')
           if [ -z "$existing" ]; then
