@@ -48,9 +48,6 @@ main() {
     fi
     git -C "$CODE" checkout -q -B stable "$commit"
     git -C "$CLUB" pull -q --ff-only
-    if ! grep -qsF "club-calendar.yml@$commit" "$CLUB/.github/workflows/update-calendar.yml"; then
-        echo "update: Oberhausen's calendar is not pinned to this commit, see its update-calendar.yml." >&2
-    fi
     # Only a healthy image is worth going back to: a second try must not overwrite it.
     good="$(docker inspect -f '{{if eq .State.Health.Status "healthy"}}{{.Image}}{{end}}' sgw-admin || true)"
     if [ -n "$good" ]; then

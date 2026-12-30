@@ -62,7 +62,7 @@ UP = "up -d --no-build --force-recreate --wait --wait-timeout 120"
 
 def test_builds_the_tested_code_once_and_restarts_both(env):
     result, calls = update(env)
-    assert result.returncode == 0, result.stderr
+    assert (result.returncode, result.stderr) == (0, "")
     assert calls == ["tag sha256:good sgw-admin:previous", "compose -f /admin/compose.yml build -q",
                      f"compose -f /admin/compose.yml {UP}", f"compose -f /admin/compose.wsgo.yml {UP}"]
     assert (Path(env["CODE_DIR"]) / "version").read_text() == "tested"
@@ -166,17 +166,3 @@ def test_an_older_commit_can_be_installed_and_is_named_as_such(env):
     result, _ = update(env, commit_id(env, "main~1"))
     assert result.returncode == 0 and "does not contain the version before" in result.stderr
     assert (Path(env["CODE_DIR"]) / "version").read_text() == "tested"
-
-
-@pytest.mark.parametrize("pinned, warned", [(True, False), (False, True)])
-def test_it_says_when_oberhausens_calendar_is_not_pinned_to_the_commit(env, pinned, warned):
-    origin = Path(env["CLUB_DIR"] + "-origin")
-    flow = origin / ".github" / "workflows" / "update-calendar.yml"
-    flow.parent.mkdir(parents=True)
-    ref = commit_id(env, "stable") if pinned else "0" * 40
-    flow.write_text(f"    uses: o/r/.github/workflows/club-calendar.yml@{ref}\n")
-    git(origin, "add", ".")
-    git(origin, "commit", "-qm", "pin")
-    result, _ = update(env)
-    assert result.returncode == 0
-    assert ("update-calendar.yml" in result.stderr) is warned

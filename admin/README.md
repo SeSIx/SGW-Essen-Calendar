@@ -92,13 +92,15 @@ einmal und startet beide Container nacheinander neu. Wird Essen nicht „healthy
 unverändert; den Rückweg zum vorigen Image (`sgw-admin:previous`) zeigt das Skript an.
 
 **Release:** Der GitHub-Token der App kann im ganzen Repository schreiben, auch auf `stable`. Darum gilt
-nur eine geprüfte Commit-Nummer (40 Zeichen) als Freigabe, nie ein Branch:
+auf dem Server nur eine geprüfte Commit-Nummer (40 Zeichen) als Freigabe, nie ein Branch:
 
 1. `update.sh` ohne Commit listet neue Änderungen und nennt zwei Befehle. Mit dem ersten die Änderungen selbst
    lesen: Autorennamen und Titel in der Liste beweisen nichts, sie lassen sich fälschen.
-2. In `WSG-Oberhausen-Calendar` den Commit in `.github/workflows/update-calendar.yml` eintragen (`club-calendar.yml@<Commit>`).
-3. Mit dem zweiten Befehl genau diesen Commit installieren. Das Skript nimmt nur Commits, die auf `stable` liegen;
+2. Mit dem zweiten Befehl genau diesen Commit installieren. Das Skript nimmt nur Commits, die auf `stable` liegen;
    zurück auf einen früheren geht es genauso.
+
+Oberhausens Kalender braucht keine Freigabe: Er läuft mit `stable` und bekommt so immer denselben neuesten
+getesteten Code wie Essen.
 
 Backup und Token-Wächter: `wsgo-token-watch.{service,timer}` und `wsgo-admin-backup.{service,timer}`
 wie unten installieren. Inhalt von `/etc/wsgo-token-watch.conf` (Rechte 600):

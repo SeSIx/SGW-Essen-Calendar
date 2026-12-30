@@ -26,8 +26,9 @@ jobs:
       - name: Run offline test suite
         run: pytest
 
-  # admin/ops/update.sh installs only commits that are on the branch "stable". It follows
-  # main only after green tests; the repository variable HOLD_STABLE=1 keeps it in place.
+  # Other clubs' repositories run the code of the branch "stable", and admin/ops/update.sh
+  # installs only commits that are on it. It follows main only after green tests; the
+  # repository variable HOLD_STABLE=1 keeps it in place.
   publish:
     needs: test
     if: ${{ !cancelled() && github.event_name == 'push' }}
@@ -57,12 +58,12 @@ jobs:
         if: needs.test.result == 'failure'
         run: |
           gh label create tests-red --color B60205 \
-            --description "Tests fail on main, no releases" --force
+            --description "Tests fail on main, other clubs get no updates" --force
           run="[Run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
           existing=$(gh issue list --label tests-red --state open --json number --jq '.[0].number // empty')
           if [ -z "$existing" ]; then
             gh issue create --title "Tests fail on main" --label tests-red \
-              --body "Until they pass, code changes cannot be released. $run"
+              --body "Until they pass, code changes do not reach the other clubs' calendars. $run"
           fi
 
       - name: Close the report
