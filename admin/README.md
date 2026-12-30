@@ -48,7 +48,8 @@ Jeder Befehl gibt einen Link aus, der einmal und 48 Stunden lang funktioniert. S
 | Jemanden überall abmelden | `docker exec sgw-admin sgw-admin logout-all trainer` |
 | Konten anzeigen | `docker exec sgw-admin sgw-admin users` |
 | Ablauf des Tokens | `docker exec sgw-admin sgw-admin token-status` |
-| Beide Apps aktualisieren | `bash /root/sgw-admin/admin/ops/update.sh` |
+| Neue Änderungen ansehen (ändert nichts) | `bash /root/sgw-admin/admin/ops/update.sh` |
+| Beide Apps aktualisieren | `bash /root/sgw-admin/admin/ops/update.sh <Commit>` (siehe unten) |
 | Logs | `docker logs --tail 100 sgw-admin` |
 
 ## GitHub-Token erneuern (ca. 2 Minuten)
@@ -82,13 +83,20 @@ git clone https://github.com/SeSIx/WSG-Oberhausen-Calendar.git /root/wsgo-admin
 cd /root/sgw-admin
 ( umask 077; python3 -c 'import secrets; print("SECRET_KEY=" + secrets.token_urlsafe(48))' > admin/.env.wsgo )
 nano admin/.env.wsgo       # Zeile ergänzen: GITHUB_TOKEN=github_pat_...
-bash admin/ops/update.sh
+bash admin/ops/update.sh "$(git rev-parse HEAD)"
 docker exec wsgo-admin sgw-admin token-status
 ```
 
-`update.sh` holt den getesteten Stand (Branch `stable`) und Oberhausens `club.toml`, baut das Image
+`update.sh` installiert genau den freigegebenen Commit und Oberhausens `club.toml`, baut das Image
 einmal und startet beide Container nacheinander neu. Wird Essen nicht „healthy“, bleibt Oberhausen
 unverändert; den Rückweg zum vorigen Image (`sgw-admin:previous`) zeigt das Skript an.
+
+**Release:** Der GitHub-Token der App kann im ganzen Repository schreiben, auch auf `stable`. Darum gilt
+nur eine geprüfte Commit-Nummer (40 Zeichen) als Freigabe, nie ein Branch:
+
+1. `update.sh` ohne Commit zeigt alle Code-Änderungen seit der installierten Version. Jede davon muss bekannt sein.
+2. In `WSG-Oberhausen-Calendar` den Commit in `.github/workflows/update-calendar.yml` eintragen (`club-calendar.yml@<Commit>`).
+3. `update.sh <Commit>`. Das Skript nimmt nur Commits mit grünen Tests und keine älteren als den installierten.
 
 Backup und Token-Wächter: `wsgo-token-watch.{service,timer}` und `wsgo-admin-backup.{service,timer}`
 wie unten installieren. Inhalt von `/etc/wsgo-token-watch.conf` (Rechte 600):
