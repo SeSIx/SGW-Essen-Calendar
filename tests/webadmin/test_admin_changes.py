@@ -7,7 +7,7 @@ import pytest
 import custom_events
 from admin import changes
 from admin.fake_store import FakeGitHubStore
-from admin.github_store import Author, Conflict, Snapshot
+from admin.github_store import Author, Conflict, FileFull, Snapshot
 from webadmin.testdata import EVENT_MULTI, EVENT_TIMED, STYLE
 
 BROKEN = {"id": "kaputt-1", "title": "", "start_date": "2026-13-01"}
@@ -169,3 +169,25 @@ def test_shown_author_tells_two_mapped_logins_with_one_name_apart():
     mapping = {"eins": ("Max", "eins@x.de"), "zwei": ("Max", "zwei@x.de")}
     names = {"eins": "Max E.", "zwei": "Max Z."}.get
     assert changes.shown_author(Author("Max", "zwei@x.de"), STYLE, mapping, names) == "Max Z."
+
+
+def _filled_store(tmp_path, count):
+    events = [{**EVENT_TIMED, "id": f"voll-{i}", "description": "x" * 2000} for i in range(count)]
+    (tmp_path / "custom_events.json").write_text(custom_events.serialize(events), encoding="utf-8")
+    return FakeGitHubStore(str(tmp_path))
+
+
+def test_a_file_near_githubs_limit_takes_no_more_events(tmp_path):
+    store = _filled_store(tmp_path, 450)
+    new = edited(EVENT_TIMED, id="einer-zu-viel")
+    with pytest.raises(FileFull):
+        changes.commit(store, lambda s: changes.create(s, new), "m", Author("T", "t@x"))
+    assert store.saves == 0
+
+
+def test_a_full_file_can_still_be_emptied(tmp_path):
+    store = _filled_store(tmp_path, 450)
+    rev = custom_events.event_rev(store.load().result.valid[0])
+    first = store.load().result.valid[0]["id"]
+    changes.commit(store, lambda s: changes.delete(s, first, rev), "m", Author("T", "t@x"))
+    assert store.saves == 1

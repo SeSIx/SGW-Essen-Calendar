@@ -9,7 +9,7 @@ from flask import Blueprint, abort, g, make_response, redirect, render_template,
 
 import custom_events
 from admin import agenda, auth, changes, forms, games, places, security
-from admin.github_store import CorruptFile, RateLimited, StoreError, Unauthorized
+from admin.github_store import CorruptFile, FileFull, RateLimited, StoreError, Unauthorized
 from admin.security import SESSION_COOKIE
 from admin.services import get_db, services
 
@@ -224,6 +224,8 @@ def store_problem(exc: StoreError) -> str:
         return "Zu viele Anfragen, bitte kurz warten."
     if isinstance(exc, CorruptFile):
         return f"custom_events.json ist beschädigt – bitte {_contact()} Bescheid geben."
+    if isinstance(exc, FileFull):
+        return "Der Kalender ist voll – bitte zuerst alte Termine löschen."
     return "GitHub gerade nicht erreichbar."
 
 

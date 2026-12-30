@@ -43,6 +43,10 @@ class CorruptFile(StoreError):
     """custom_events.json is not a JSON list at all, so nothing in it can be trusted."""
 
 
+class FileFull(StoreError):
+    """GitHub stops returning a file's content at 1 MB, which would lock everyone out."""
+
+
 @dataclass(frozen=True)
 class Snapshot:
     result: custom_events.ParseResult

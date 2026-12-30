@@ -8,7 +8,15 @@ import re
 import pytest
 
 import custom_events
-from admin.github_store import Author, Conflict, CorruptFile, RateLimited, Unauthorized, Unavailable
+from admin.github_store import (
+    Author,
+    Conflict,
+    CorruptFile,
+    FileFull,
+    RateLimited,
+    Unauthorized,
+    Unavailable,
+)
 from webadmin.testdata import BASE, EVENT_MULTI, EVENT_TIMED, HOST, csrf_of, make_user
 
 BROKEN = {"id": "kaputt-1", "title": "Feier", "start_date": "2026-13-01"}
@@ -307,6 +315,7 @@ def test_delete_blocked_while_unauthorized(user_client, store, fake_dir):
 
 
 @pytest.mark.parametrize("exc, text", [(RateLimited("429"), "Zu viele Anfragen"),
+                                       (FileFull(), "alte Termine löschen"),
                                        (CorruptFile("bad"), "beschädigt")])
 def test_other_store_problems_on_save(user_client, store, exc, text):
     page = user_client.get("/termin/neu")

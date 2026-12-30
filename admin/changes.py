@@ -10,8 +10,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import custom_events
-from admin.github_store import Author, Conflict, Snapshot, Store
+from admin.github_store import Author, Conflict, FileFull, Snapshot, Store
 
+MAX_FILE_BYTES = 900_000  # GitHub returns no content from 1 MB on
 EVENT_ID_RE = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 
@@ -85,6 +86,10 @@ def delete(snapshot: Snapshot, event_id: str, rev: str) -> list | None:
     return [e for e in entries(snapshot) if _id_of(e) != event_id]
 
 
+def _size(entries_: list) -> int:
+    return len(custom_events.serialize(entries_).encode("utf-8"))
+
+
 def commit(store: Store, mutate: Callable[[Snapshot], list | None],
            message: str | Callable[[], str], author: Author) -> None:
     """Load, apply, save; if GitHub reports a concurrent write, try exactly once more.
@@ -96,6 +101,8 @@ def commit(store: Store, mutate: Callable[[Snapshot], list | None],
         new_entries = mutate(snapshot)
         if new_entries is None:
             return
+        if _size(new_entries) > max(MAX_FILE_BYTES, _size(entries(snapshot))):
+            raise FileFull()
         try:
             store.save(new_entries, snapshot.sha, message() if callable(message) else message, author)
             return
