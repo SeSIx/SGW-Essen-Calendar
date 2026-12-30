@@ -119,6 +119,7 @@ SGW_ADMIN_GIT_AUTHORS=julius=Julius Gerecke <76214201+SeSIx@users.noreply.github
 
 - Traefik leitet erst weiter, wenn der Container „healthy“ ist, also ca. 30 s nach `up -d`. Bis dahin liefert die Adresse 404; das ist normal.
 - Traefik darf `X-Forwarded-*`-Header von Clients nicht übernehmen (Standard `forwardedHeaders.insecure=false`, keine `trustedIPs`). Der Einstiegspunkt `websecure` in `/root/docker-compose.yml` setzt dazu nichts und nutzt damit den sicheren Standard. Bei Änderungen daran nachprüfen.
+- Traefik nimmt Formulare erst ganz entgegen und gibt sie dann an die App weiter (Label `buffering`, höchstens 128 KB). Ohne das könnten wenige langsame Verbindungen alle Threads der App belegen.
 - Die Einladungslinks stehen im Pfad (`/einladung/<token>`) und dürfen in keinem Traefik-Access-Log landen. In `/root/docker-compose.yml` ist kein Access-Log aktiviert (kein `--accesslog`); wer es einschaltet, muss `/einladung/` ausfiltern. Gunicorn loggt Zugriffe ebenfalls nicht.
 
 ## Entwickeln

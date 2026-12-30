@@ -25,6 +25,13 @@ def test_compose_hardening_and_names():
     assert "docker.sock" not in c
 
 
+def test_traefik_reads_a_form_completely_before_the_app_gets_it():
+    # The app has four threads; a slowly sent form must wait in Traefik, not in one of them.
+    c = read("admin/compose.yml")
+    assert "traefik.http.middlewares.sgw-admin-form.buffering.maxRequestBodyBytes=131072" in c
+    assert "traefik.http.routers.sgw-admin.middlewares=sgw-admin-form" in c
+
+
 def test_oberhausens_compose_differs_only_in_its_own_values():
     essen = read("admin/compose.yml").split("services:\n", 1)[1]
     wsgo = read("admin/compose.wsgo.yml")

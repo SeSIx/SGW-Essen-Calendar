@@ -33,6 +33,9 @@ services:
       - traefik.http.routers.sgw-admin.entrypoints=websecure
       - traefik.http.routers.sgw-admin.tls=true
       - traefik.http.routers.sgw-admin.tls.certresolver=mytlschallenge
+      # Traefik takes in the whole form first, so a slow sender holds none of the app's threads.
+      - traefik.http.routers.sgw-admin.middlewares=sgw-admin-form
+      - traefik.http.middlewares.sgw-admin-form.buffering.maxRequestBodyBytes=131072
       - traefik.http.services.sgw-admin.loadbalancer.server.port=8000
 
 volumes:
