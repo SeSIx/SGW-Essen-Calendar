@@ -6,7 +6,7 @@ They keep fixed URLs under /static/, next to the files all clubs share.
 import json
 from dataclasses import asdict
 
-from flask import Flask, Response, request, send_from_directory
+from flask import Flask, Response, request
 
 from admin.settings import Settings
 
@@ -37,21 +37,21 @@ def manifest(settings: Settings) -> str:
 
 def init_app(app: Flask, settings: Settings) -> None:
     folder = settings.club_dir / FOLDER
-    missing = [name for name in IMAGES if not (folder / name).is_file()]
-    if missing:
-        raise RuntimeError(f"{folder}: es fehlt {', '.join(missing)}")
-    generated = {
+    # A link could point at any file the app can read, and /static/ needs no login.
+    unusable = [name for name in IMAGES if (folder / name).is_symlink() or not (folder / name).is_file()]
+    if unusable:
+        raise RuntimeError(f"{folder}: fehlt oder ist eine Verknüpfung: {', '.join(unusable)}")
+    own = {
+        **{name: ((folder / name).read_bytes(), "image/png") for name in IMAGES},
         "club.css": (stylesheet(settings), "text/css"),
         "manifest.webmanifest": (manifest(settings), "application/manifest+json"),
     }
 
     def static(filename: str) -> Response:
-        if filename in IMAGES:
-            return send_from_directory(folder, filename)
-        if filename not in generated:
+        if filename not in own:
             return app.send_static_file(filename)
-        text, mimetype = generated[filename]
-        resp = Response(text, mimetype=mimetype)
+        body, mimetype = own[filename]
+        resp = Response(body, mimetype=mimetype)
         resp.cache_control.no_cache = True  # like Flask's own static files: ask, then 304
         resp.add_etag()
         return resp.make_conditional(request)

@@ -97,6 +97,23 @@ def test_a_missing_image_stops_the_start(env, club_dir):
         create_app(from_env(env), store=FakeGitHubStore(env["FAKE"]))
 
 
+def _link_logo_to(club_dir, target):
+    logo = club_dir / "branding" / "logo.png"
+    logo.unlink()
+    logo.symlink_to(target)
+
+
+def test_an_image_that_links_out_of_the_branding_folder_stops_the_start(env, club_dir):
+    _link_logo_to(club_dir, club_dir / "club.toml")
+    with pytest.raises(RuntimeError, match=r"logo\.png"):
+        create_app(from_env(env), store=FakeGitHubStore(env["FAKE"]))
+
+
+def test_an_image_replaced_by_a_link_while_running_is_not_followed(app, club_dir):
+    _link_logo_to(club_dir, club_dir / "club.toml")
+    assert app.test_client().get("/static/logo.png", base_url=BASE).data == b"the club's own logo"
+
+
 @pytest.mark.parametrize("path", ["/", "/termin/neu", "/spiel/2026_1__4", f"/termin/{EVENT_TIMED['id']}",
                                   f"/termin/{EVENT_TIMED['id']}/loeschen", "/static/manifest.webmanifest",
                                   "/static/club.css"])
